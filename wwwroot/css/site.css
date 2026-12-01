@@ -62,7 +62,7 @@
    Типографика (Inter Display = Inter с оптическим размером 32)
    ========================================================= */
 * { box-sizing: border-box; }
-html, body { margin: 0; }
+html, body { margin: 0; overscroll-behavior: none; } /* без «резиновой» оттяжки за край страницы */
 body {
     font-family: "Inter", system-ui, sans-serif;
     font-variation-settings: "opsz" 32;
