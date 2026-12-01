@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authorization;
@@ -53,6 +54,7 @@ public class AccountController : Controller
         {
             ModelState.AddModelError(nameof(model.Login),
                 "Учётная запись заблокирована. Обратитесь к администратору колледжа.");
+            ViewData["AccountBlocked"] = true; // кнопка «Войти» неактивна, пока логин не изменят
             return View(model);
         }
 
@@ -83,6 +85,68 @@ public class AccountController : Controller
             "Неверный логин или пароль. Проверьте данные и попробуйте снова.");
         ViewData["LoginInvalid"] = true; // подсветить красным и поле логина
         return View("Login", model);
+    }
+
+    // ---------- Вход через Google ----------
+    // Самостоятельной регистрации нет: войти можно только в учётную запись,
+    // которую уже создал администратор (сверяем по email из Google).
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExternalLogin(string provider, string? returnUrl = null)
+    {
+        var schemes = await _signInManager.GetExternalAuthenticationSchemesAsync();
+        if (!schemes.Any(s => s.Name == provider))
+            return LoginError("Вход через Google пока не настроен. Войдите по логину и паролю.", returnUrl);
+
+        var redirectUrl = Url.Action(nameof(ExternalLoginCallback), "Account", new { returnUrl });
+        var properties = _signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl);
+        return Challenge(properties, provider);
+    }
+
+    [HttpGet, AllowAnonymous]
+    public async Task<IActionResult> ExternalLoginCallback(string? returnUrl = null, string? remoteError = null)
+    {
+        if (remoteError is not null)
+            return LoginError("Не удалось войти через Google. Попробуйте ещё раз.", returnUrl);
+
+        var info = await _signInManager.GetExternalLoginInfoAsync();
+        if (info is null)
+            return LoginError("Не удалось войти через Google. Попробуйте ещё раз.", returnUrl);
+
+        // Уже привязанный Google-аккаунт
+        var user = await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+
+        // Первый вход: ищем учётную запись по email и привязываем Google
+        if (user is null)
+        {
+            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+            if (!string.IsNullOrEmpty(email))
+                user = await _userManager.FindByEmailAsync(email);
+            if (user is null)
+                return LoginError("Этот Google-аккаунт не привязан к учётной записи. Обратитесь к администратору.", returnUrl);
+            await _userManager.AddLoginAsync(user, info);
+        }
+
+        if (!user.IsActive)
+        {
+            var model = new LoginViewModel { Login = user.Email ?? string.Empty, ReturnUrl = returnUrl };
+            ModelState.AddModelError(nameof(model.Login),
+                "Учётная запись заблокирована. Обратитесь к администратору колледжа.");
+            ViewData["AccountBlocked"] = true;
+            return View(nameof(Login), model);
+        }
+
+        await _signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
+        return RedirectToAction("Index", "Home");
+    }
+
+    private IActionResult LoginError(string message, string? returnUrl)
+    {
+        var model = new LoginViewModel { ReturnUrl = returnUrl };
+        ModelState.AddModelError(nameof(model.Password), message);
+        return View(nameof(Login), model);
     }
 
     [HttpPost, Authorize, ValidateAntiForgeryToken]

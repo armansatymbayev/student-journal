@@ -12,18 +12,41 @@ document.querySelectorAll('[data-toggle-password]').forEach(btn => {
     });
 });
 
-// Состояние загрузки кнопки при отправке формы
+// Состояние загрузки при отправке формы (Figma: Login · Loading, Password recovery · Loading):
+// кнопка показывает спиннер, поля и кнопка Google становятся неактивными.
+// Поля делаем readonly, а не disabled, — иначе браузер не отправит их значения.
 document.querySelectorAll('form[data-loading]').forEach(form => {
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', e => {
+        if (e.defaultPrevented) return; // форма не прошла проверку на странице
         const btn = form.querySelector('button[type=submit]');
-        if (!btn) return;
-        btn.classList.add('is-loading');
-        const text = btn.dataset.loadingText;
-        if (text) btn.innerHTML = '<i class="ph ph-circle-notch spin"></i>' + text;
+        if (btn) {
+            btn.classList.add('is-loading');
+            const text = btn.dataset.loadingText;
+            if (text) btn.innerHTML = '<i class="ph ph-circle-notch spin"></i>' + text;
+        }
+        form.querySelectorAll('.input').forEach(box => {
+            box.classList.add('is-disabled');
+            box.querySelectorAll('input').forEach(i => i.readOnly = true);
+        });
+        document.querySelectorAll('[data-external-login] button').forEach(b => b.disabled = true);
     });
 });
 
-// Проверка правил пароля «на лету»
+// После «Назад» браузер может показать страницу из кэша в состоянии загрузки — перезагружаем
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+// Учётная запись заблокирована (Figma: Login · Account blocked): «Войти» неактивна,
+// пока пользователь не изменит логин
+document.querySelectorAll('[data-blocked-submit]').forEach(btn => {
+    const login = btn.form.querySelector('input[name="Login"]');
+    if (!login) return;
+    const initial = login.value;
+    login.addEventListener('input', () => { btn.disabled = login.value === initial; });
+});
+
+// Правила пароля (Figma: New password, … · Weak password, … · Passwords don't match)
+// По мере ввода выполненные правила становятся зелёными галочками.
+// При попытке сохранить невыполненные правила подсвечиваются красными крестиками.
 const pwd = document.querySelector('[data-password-rules]');
 if (pwd) {
     const rules = {
@@ -32,15 +55,42 @@ if (pwd) {
         upper: v => /[A-ZА-ЯЁ]/.test(v),
         lower: v => /[a-zа-яё]/.test(v)
     };
+    let tried = false; // пользователь уже нажимал «Сохранить пароль»
+    const ruleEls = document.querySelectorAll('.rule[data-rule]');
     const update = () => {
-        document.querySelectorAll('.rule[data-rule]').forEach(el => {
+        let allOk = true;
+        ruleEls.forEach(el => {
             const ok = rules[el.dataset.rule](pwd.value);
+            const fail = !ok && tried;
+            allOk = allOk && ok;
             el.classList.toggle('ok', ok);
-            el.querySelector('i').className = ok ? 'ph-fill ph-check-circle' : 'ph ph-circle';
+            el.classList.toggle('fail', fail);
+            el.querySelector('i').className =
+                ok ? 'ph-fill ph-check-circle' : fail ? 'ph-fill ph-x-circle' : 'ph ph-circle';
         });
+        return allOk;
     };
     pwd.addEventListener('input', update);
     update();
+
+    const confirm = document.querySelector('[data-password-confirm]');
+    const setError = (input, message) => {
+        const box = input.closest('.input');
+        box.querySelector('.input-field').classList.toggle('is-invalid', !!message);
+        const err = box.querySelector('.input-error');
+        if (err) err.textContent = message;
+    };
+    if (confirm) confirm.addEventListener('input', () => setError(confirm, ''));
+
+    pwd.form.addEventListener('submit', e => {
+        tried = true;
+        const strong = update();
+        const match = !confirm || confirm.value === pwd.value;
+        if (strong && match) return;
+        e.preventDefault();
+        if (!strong) pwd.focus();
+        else { setError(confirm, 'Пароли не совпадают'); confirm.focus(); }
+    }, { capture: true }); // раньше обработчика загрузки, чтобы не включить спиннер
 }
 
 // Таймер «Отправить снова через 0:59»

@@ -41,6 +41,7 @@
     --icon-danger: #cc3338;
     --icon-success: #12804a;
     --icon-warning: #c46a08;
+    --icon-disabled: #b5adb4;
 
     /* Effects */
     --ring-focus: 0 0 0 3px #266aff26;
@@ -156,6 +157,13 @@ a:hover { text-decoration: underline; }
     font-size: 16px; line-height: 24px; letter-spacing: 0.015em; /* Body M/Medium */
 }
 .input-field input::placeholder { color: var(--text-secondary); }
+/* Заполненное поле: подпись становится text/primary (как в состояниях с ошибкой и загрузкой в Figma) */
+.input:has(.input-field input:not(:placeholder-shown)) .input-label { color: var(--text-primary); }
+/* Disabled — поле на время отправки формы */
+.input.is-disabled .input-label { color: var(--text-disabled); }
+.input.is-disabled .input-field { background: var(--bg-disabled); box-shadow: none; }
+.input.is-disabled .input-field input { color: var(--text-disabled); }
+.input.is-disabled .input-icon-btn { pointer-events: none; }
 .input-field:focus-within { border-color: var(--border-focus); box-shadow: var(--shadow-xs), var(--ring-focus); }
 .input-field:has(input.input-validation-error),
 .input-field.is-invalid { border-color: var(--border-danger); }
@@ -189,8 +197,16 @@ a:hover { text-decoration: underline; }
 .rules { display: flex; flex-direction: column; gap: var(--space-2); margin-top: calc(var(--space-1) * -1); }
 .rule { display: flex; align-items: center; gap: var(--space-2);
     font-size: 12px; line-height: 16px; letter-spacing: 0.01em; color: var(--text-secondary); }
-.rule i { font-size: 16px; color: var(--icon-secondary); }
-.rule.ok, .rule.ok i { color: var(--text-success); }
+.rule i { font-size: 16px; color: var(--icon-disabled); }
+.rule.ok { color: var(--text-primary); }
+.rule.ok i { color: var(--icon-success); }
+.rule.fail { color: var(--text-danger); }
+.rule.fail i { color: var(--icon-danger); }
+
+/* Разделитель с текстом («Или войти с помощью») */
+.divider { display: flex; align-items: center; gap: var(--space-2);
+    font-size: 12px; line-height: 16px; letter-spacing: 0.01em; color: var(--text-primary); white-space: nowrap; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border-default); }
 
 /* =========================================================
    Кнопки
@@ -211,6 +227,9 @@ a:hover { text-decoration: underline; }
 .btn-secondary:hover { background: var(--bg-subtle); }
 .btn:focus-visible { outline: 0; box-shadow: var(--ring-focus); }
 .btn:disabled { background: var(--bg-disabled); color: var(--text-disabled); cursor: default; }
+.btn-secondary:disabled { background: var(--bg-surface); border-color: var(--border-default); }
+.btn-secondary:disabled img { opacity: .5; }
+.btn img { width: 16px; height: 16px; display: block; }
 .btn.is-loading { pointer-events: none; }
 .btn .spin { font-size: 16px; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -225,9 +244,9 @@ a:hover { text-decoration: underline; }
 .topbar img { width: 90px; height: 40px; display: block; }
 .page { padding: var(--space-8) var(--space-6); max-width: 1200px; margin: 0 auto; }
 
+/* Мобильный (Figma: Login · Mobile, 402 px): карточка по центру, поля 16, внутренние отступы те же 32 */
 @media (max-width: 480px) {
-    .auth-main { align-items: flex-start; padding: var(--space-6) var(--space-4); }
-    .card-body { padding: var(--space-6); }
+    .auth-main { padding: var(--space-6) var(--space-4); }
 }
 
 /* Кнопка, которая выглядит как ссылка (для форм в футере карточки) */

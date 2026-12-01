@@ -3,6 +3,7 @@
     ViewData["Title"] = "Вход";
     Layout = "_AuthLayout";
     var loginInvalid = ViewData["LoginInvalid"] is true;
+    var accountBlocked = ViewData["AccountBlocked"] is true;
 }
 <div class="card">
     <div class="card-body">
@@ -11,6 +12,7 @@
             <p>Информационная система учёта успеваемости и посещаемости студентов КВПТК</p>
         </div>
 
+        <div class="stack-16">
         <form asp-action="Login" method="post" class="form" novalidate data-loading>
             <input type="hidden" asp-for="ReturnUrl" />
 
@@ -45,9 +47,21 @@
                     <input asp-for="RememberMe" />
                     <span>Запомнить меня</span>
                 </label>
-                <button type="submit" class="btn btn-primary btn-block" data-loading-text="Входим…">Войти</button>
+                <button type="submit" class="btn btn-primary btn-block" data-loading-text="Входим…"
+                        @(accountBlocked ? "disabled data-blocked-submit" : "")>Войти</button>
             </div>
         </form>
+
+        <div class="divider">Или войти с помощью</div>
+
+        <form asp-action="ExternalLogin" method="post" data-external-login>
+            <input type="hidden" name="provider" value="Google" />
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button type="submit" class="btn btn-secondary btn-block">
+                <img src="~/img/google.svg" alt="" width="16" height="16" />Google
+            </button>
+        </form>
+        </div>
     </div>
 
     <div class="card-footer">
