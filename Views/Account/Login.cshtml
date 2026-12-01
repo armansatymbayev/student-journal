@@ -1,0 +1,59 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Вход";
+    Layout = "_AuthLayout";
+    var loginInvalid = ViewData["LoginInvalid"] is true;
+}
+<div class="card">
+    <div class="card-body">
+        <div class="card-heading">
+            <h1>Вход в аккаунт</h1>
+            <p>Информационная система учёта успеваемости и посещаемости студентов КВПТК</p>
+        </div>
+
+        <form asp-action="Login" method="post" class="form" novalidate data-loading>
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            <div class="fields">
+                <div class="input">
+                    <div class="input-label-row">
+                        <label asp-for="Login" class="input-label"></label>
+                    </div>
+                    <div class="input-field @(loginInvalid ? "is-invalid" : "")">
+                        <input asp-for="Login" placeholder="Введите логин или email" autocomplete="username" autofocus />
+                    </div>
+                    <span asp-validation-for="Login" class="input-error"></span>
+                </div>
+
+                <div class="input">
+                    <div class="input-label-row">
+                        <label asp-for="Password" class="input-label"></label>
+                        <a asp-action="ForgotPassword" class="t-body-xs">Забыли пароль?</a>
+                    </div>
+                    <div class="input-field">
+                        <input asp-for="Password" placeholder="Введите пароль" autocomplete="current-password" />
+                        <button type="button" class="input-icon-btn" data-toggle-password aria-label="Показать пароль">
+                            <i class="ph ph-eye"></i>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" class="input-error"></span>
+                </div>
+            </div>
+
+            <div class="stack-16">
+                <label class="checkbox">
+                    <input asp-for="RememberMe" />
+                    <span>Запомнить меня</span>
+                </label>
+                <button type="submit" class="btn btn-primary btn-block" data-loading-text="Входим…">Войти</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card-footer">
+        <div class="card-footer-box">
+            <span>Нет учётной записи?</span>
+            <a href="mailto:admin@kvptk.kz">Обратитесь к администратору</a>
+        </div>
+    </div>
+</div>

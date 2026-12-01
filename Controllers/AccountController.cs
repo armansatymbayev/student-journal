@@ -1,0 +1,203 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using StudentJournal.Models;
+using StudentJournal.Services;
+using StudentJournal.ViewModels;
+
+namespace StudentJournal.Controllers;
+
+public class AccountController : Controller
+{
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IEmailSender _emailSender;
+
+    public AccountController(
+        SignInManager<ApplicationUser> signInManager,
+        UserManager<ApplicationUser> userManager,
+        IEmailSender emailSender)
+    {
+        _signInManager = signInManager;
+        _userManager = userManager;
+        _emailSender = emailSender;
+    }
+
+    // ---------- Вход ----------
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult Login(string? returnUrl = null)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+            return RedirectToAction("Index", "Home");
+        return View(new LoginViewModel { ReturnUrl = returnUrl });
+    }
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(LoginViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        // Вход по email или по логину (имени пользователя)
+        var user = await _userManager.FindByEmailAsync(model.Login)
+                   ?? await _userManager.FindByNameAsync(model.Login);
+
+        if (user is null)
+            return InvalidCredentials(model);
+
+        if (!user.IsActive)
+        {
+            ModelState.AddModelError(nameof(model.Login),
+                "Учётная запись заблокирована. Обратитесь к администратору колледжа.");
+            return View(model);
+        }
+
+        var result = await _signInManager.PasswordSignInAsync(
+            user, model.Password, model.RememberMe, lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+                return Redirect(model.ReturnUrl);
+            return RedirectToAction("Index", "Home");
+        }
+
+        if (result.IsLockedOut)
+        {
+            ModelState.AddModelError(nameof(model.Password),
+                "Слишком много неудачных попыток. Попробуйте через 10 минут.");
+            ViewData["LoginInvalid"] = true;
+            return View(model);
+        }
+
+        return InvalidCredentials(model);
+    }
+
+    private IActionResult InvalidCredentials(LoginViewModel model)
+    {
+        ModelState.AddModelError(nameof(model.Password),
+            "Неверный логин или пароль. Проверьте данные и попробуйте снова.");
+        ViewData["LoginInvalid"] = true; // подсветить красным и поле логина
+        return View("Login", model);
+    }
+
+    [HttpPost, Authorize, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await _signInManager.SignOutAsync();
+        return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult AccessDenied() => View();
+
+    // ---------- Восстановление пароля ----------
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ForgotPassword(string? email = null)
+        => View(new ForgotPasswordViewModel { Email = email ?? string.Empty });
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        await SendResetLinkAsync(model.Email);
+        return RedirectToAction(nameof(ForgotPasswordConfirmation), new { email = model.Email });
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ForgotPasswordConfirmation(string? email, bool resent = false)
+    {
+        ViewData["Email"] = email;
+        ViewData["Resent"] = resent;
+        return View();
+    }
+
+    /// <summary>Кнопка «Отправить снова» на экране «Проверьте почту».</summary>
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendResetLink(string email)
+    {
+        if (!string.IsNullOrWhiteSpace(email))
+            await SendResetLinkAsync(email);
+        return RedirectToAction(nameof(ForgotPasswordConfirmation), new { email, resent = true });
+    }
+
+    private async Task SendResetLinkAsync(string email)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+        // Не сообщаем, существует ли такой email, — чтобы нельзя было перебирать адреса.
+        if (user is null || !user.IsActive)
+            return;
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var encoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+        var link = Url.Action(nameof(ResetPassword), "Account",
+            new { email = user.Email, token = encoded }, Request.Scheme)!;
+        var safe = HtmlEncoder.Default.Encode(link);
+
+        await _emailSender.SendAsync(user.Email!, "Восстановление пароля",
+            $"Чтобы задать новый пароль, перейдите по ссылке: <a href=\"{safe}\">{safe}</a>. Ссылка действует 24 часа.");
+    }
+
+    [HttpGet, AllowAnonymous]
+    public async Task<IActionResult> ResetPassword(string? email, string? token)
+    {
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(token))
+            return RedirectToAction(nameof(Login));
+
+        // Сразу проверяем ссылку, чтобы не заставлять вводить пароль по устаревшей
+        var user = await _userManager.FindByEmailAsync(email);
+        var decoded = TryDecode(token);
+        if (user is null || decoded is null || !await _userManager.VerifyUserTokenAsync(
+                user, _userManager.Options.Tokens.PasswordResetTokenProvider,
+                UserManager<ApplicationUser>.ResetPasswordTokenPurpose, decoded))
+        {
+            return View("ResetPasswordExpired");
+        }
+
+        return View(new ResetPasswordViewModel { Email = email, Token = token });
+    }
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var user = await _userManager.FindByEmailAsync(model.Email);
+        var token = TryDecode(model.Token);
+        if (user is null || token is null)
+            return View("ResetPasswordExpired");
+
+        var result = await _userManager.ResetPasswordAsync(user, token, model.Password);
+        if (result.Succeeded)
+        {
+            await _userManager.ResetAccessFailedCountAsync(user);
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            return RedirectToAction(nameof(ResetPasswordConfirmation));
+        }
+
+        if (result.Errors.Any(e => e.Code == "InvalidToken"))
+            return View("ResetPasswordExpired");
+
+        // Слабый пароль — показываем под полем, правила подсвечиваются на странице
+        ModelState.AddModelError(nameof(model.Password),
+            "Пароль слишком простой. Выполните все требования ниже.");
+        return View(model);
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ResetPasswordConfirmation() => View();
+
+    private static string? TryDecode(string token)
+    {
+        try { return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token)); }
+        catch (FormatException) { return null; }
+    }
+}

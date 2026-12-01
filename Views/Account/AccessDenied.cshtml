@@ -1,0 +1,14 @@
+@{
+    ViewData["Title"] = "Нет доступа";
+    Layout = "_AuthLayout";
+}
+<div class="card">
+    <div class="card-body gap-6">
+        <div class="status-icon danger"><i class="ph ph-lock-simple"></i></div>
+        <div class="card-heading">
+            <h1>Нет доступа</h1>
+            <p>У вашей роли нет прав на эту страницу.</p>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-secondary btn-block">На главную</a>
+    </div>
+</div>

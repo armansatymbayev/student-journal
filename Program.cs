@@ -1,0 +1,93 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using StudentJournal.Data;
+using StudentJournal.Models;
+using StudentJournal.Services;
+
+// Русские форматы чисел и дат: 4,12 и 91,4%
+var ru = new CultureInfo("ru-RU");
+CultureInfo.DefaultThreadCurrentCulture = ru;
+CultureInfo.DefaultThreadCurrentUICulture = ru;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(BuildConnectionString(builder.Configuration)));
+
+builder.Services
+    .AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 8;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequireDigit = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = false; // в макете три правила: длина, цифра, заглавная
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders(); // нужны для сброса пароля
+
+// Ссылка для сброса пароля действует 24 часа (как в макете)
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(24));
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "StudentJournal.Auth";
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+builder.Services.AddScoped<IEmailSender, ConsoleEmailSender>();
+builder.Services.AddScoped<AnalyticsService>();
+builder.Services.AddScoped<StudentDashboardService>();
+
+builder.Services.AddControllersWithViews();
+
+var app = builder.Build();
+
+await DbSeeder.SeedAsync(app.Services);
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("SeedDemoData"))
+    await DemoDataSeeder.SeedAsync(app.Services); // демо-данные для разработки и защиты
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
+
+app.UseStaticFiles();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.Run();
+
+// Строка подключения: локально из appsettings, на хостинге (Render и т.п.) из переменной DATABASE_URL
+static string BuildConnectionString(IConfiguration config)
+{
+    var url = config["DATABASE_URL"];
+    if (string.IsNullOrWhiteSpace(url))
+        return config.GetConnectionString("DefaultConnection")
+               ?? throw new InvalidOperationException("Не задана строка подключения к БД (DATABASE_URL или ConnectionStrings:DefaultConnection).");
+
+    var uri = new Uri(url);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    return new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = uri.AbsolutePath.TrimStart('/'),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+        SslMode = Npgsql.SslMode.Prefer
+    }.ConnectionString;
+}

@@ -1,0 +1,12 @@
+@if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+{
+    <div class="alert alert-error">
+        <i class="ph ph-warning-circle"></i>
+        <div>
+            @foreach (var e in ViewData.ModelState[string.Empty]!.Errors)
+            {
+                <div>@e.ErrorMessage</div>
+            }
+        </div>
+    </div>
+}

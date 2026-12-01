@@ -1,0 +1,150 @@
+@using Microsoft.AspNetCore.Identity
+@using StudentJournal.Services
+@inject UserManager<ApplicationUser> UserManager
+@inject AnalyticsService Analytics
+@{
+    // Общий каркас для всех ролей: сайдбар (Figma: Components → Sidebar) + верхняя панель
+    var user = await UserManager.GetUserAsync(User);
+    var initials = user is null ? "" : $"{user.LastName.FirstOrDefault()}{user.FirstName.FirstOrDefault()}";
+    var isAdmin = User.IsInRole(Roles.Admin);
+    var isStudent = User.IsInRole(Roles.Student);
+    var roleName = isAdmin ? "Администратор"
+        : User.IsInRole(Roles.Curator) ? "Преподаватель · Куратор"
+        : User.IsInRole(Roles.Teacher) ? "Преподаватель"
+        : isStudent ? "Студент" : "";
+    var riskCount = isAdmin ? await Analytics.GetRiskCountAsync() : 0;
+
+    var active = ViewData["Nav"] as string ?? "";
+    var groups = ViewData["SidebarGroups"] as List<GroupOption>; // переключатель группы — только если страница его передала
+    var groupId = ViewData["SidebarGroupId"] as int?;
+    var homeController = isAdmin ? "AdminDashboard" : isStudent ? "StudentHome" : "Home";
+
+    string Item(string key) => key == active ? "nav-item active" : "nav-item";
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] — КЖПТК</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/@@phosphor-icons/web@2.1.1/src/regular/style.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<div class="app" id="app">
+    <script>
+        // Восстанавливаем свёрнутый сайдбар до отрисовки, чтобы не было мигания
+        try { if (localStorage.getItem('sidebar-collapsed') === '1') document.getElementById('app').classList.add('sidebar-collapsed'); } catch (e) {}
+    </script>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-top">
+                <a asp-controller="@homeController" asp-action="Index" class="sidebar-logo"><img src="~/img/logo.png" alt="КЖПТК" /></a>
+                <button type="button" class="icon-btn" data-sidebar-toggle data-tooltip="Свернуть меню" data-tooltip-pos="right" aria-label="Свернуть меню"><i class="ph ph-sidebar-simple"></i></button>
+            </div>
+            @if (groups != null)
+            {
+                <form class="group-switcher" method="get" asp-controller="@homeController" asp-action="Index">
+                    <span class="group-avatar"></span>
+                    <span class="group-switcher-label">@(groups.FirstOrDefault(g => g.Id == groupId)?.Name ?? "Все группы")</span>
+                    <i class="ph ph-caret-up-down"></i>
+                    <select name="groupId" onchange="this.form.submit()" aria-label="Группа">
+                        <option value="">Все группы</option>
+                        @foreach (var g in groups)
+                        {
+                            <option value="@g.Id" selected="@(g.Id == groupId)">@g.Name</option>
+                        }
+                    </select>
+                </form>
+            }
+        </div>
+
+        <nav class="nav">
+            <div class="nav-divider"></div>
+            <div class="nav-items">
+                <a class="@Item("home")" asp-controller="@homeController" asp-action="Index" data-tooltip="Главная" data-tooltip-pos="right"><i class="ph ph-house"></i><span class="nav-text">Главная</span></a>
+            </div>
+
+            @if (isAdmin)
+            {
+                <div class="nav-section">
+                    <div class="nav-label"><span>Учебный процесс</span></div>
+                    <div class="nav-items">
+                        <a class="@Item("groups")" href="#" data-tooltip="Группы и студенты" data-tooltip-pos="right"><i class="ph ph-graduation-cap"></i><span class="nav-text">Группы и студенты</span></a>
+                        <a class="@Item("teachers")" href="#" data-tooltip="Преподаватели" data-tooltip-pos="right"><i class="ph ph-chalkboard-simple"></i><span class="nav-text">Преподаватели</span></a>
+                        <a class="@Item("subjects")" href="#" data-tooltip="Дисциплины" data-tooltip-pos="right"><i class="ph ph-book-open"></i><span class="nav-text">Дисциплины</span></a>
+                        <a class="@Item("load")" href="#" data-tooltip="Нагрузка" data-tooltip-pos="right"><i class="ph ph-bag-simple"></i><span class="nav-text">Нагрузка</span></a>
+                        <a class="@Item("schedule")" href="#" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
+                    </div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-label"><span>Аналитика</span></div>
+                    <div class="nav-items">
+                        <a class="@Item("reports")" href="#" data-tooltip="Отчёты" data-tooltip-pos="right"><i class="ph ph-chart-bar"></i><span class="nav-text">Отчёты</span></a>
+                        <a class="@Item("risk")" href="#" data-tooltip="Зона риска" data-tooltip-pos="right"><i class="ph ph-warning"></i><span class="nav-text">Зона риска</span>
+                            @if (riskCount > 0) { <span class="nav-count">@riskCount</span> }
+                        </a>
+                    </div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-label"><span>Система</span></div>
+                    <div class="nav-items">
+                        <a class="@Item("users")" href="#" data-tooltip="Пользователи и роли" data-tooltip-pos="right"><i class="ph ph-users"></i><span class="nav-text">Пользователи и роли</span></a>
+                        <a class="@Item("thresholds")" href="#" data-tooltip="Пороги зоны риска" data-tooltip-pos="right"><i class="ph ph-sliders-horizontal"></i><span class="nav-text">Пороги зоны риска</span></a>
+                    </div>
+                </div>
+            }
+            else if (isStudent)
+            {
+                <div class="nav-section">
+                    <div class="nav-label"><span>Учёба</span></div>
+                    <div class="nav-items">
+                        <a class="@Item("grades")" href="#" data-tooltip="Мои оценки" data-tooltip-pos="right"><i class="ph ph-star"></i><span class="nav-text">Мои оценки</span></a>
+                        <a class="@Item("attendance")" href="#" data-tooltip="Посещаемость" data-tooltip-pos="right"><i class="ph ph-check-square"></i><span class="nav-text">Посещаемость</span></a>
+                        <a class="@Item("schedule")" href="#" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
+                    </div>
+                </div>
+            }
+        </nav>
+
+        <details class="user-menu">
+            <summary class="user-card">
+                <span class="avatar">@initials</span>
+                <span class="user-info">
+                    <span class="user-name">@user?.LastName @user?.FirstName</span>
+                    <span class="user-role">@roleName</span>
+                </span>
+                <i class="ph ph-caret-up-down user-caret"></i>
+            </summary>
+            <div class="menu">
+                <div class="menu-head">
+                    <span class="user-name">@user?.FullName</span>
+                    <span class="user-role">@user?.Email</span>
+                </div>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="menu-item"><i class="ph ph-sign-out"></i>Выйти</button>
+                </form>
+            </div>
+        </details>
+    </aside>
+
+    <div class="main">
+        <header class="main-topbar">
+            <span>@ViewData["Title"]</span>
+            <label class="search">
+                <i class="ph ph-magnifying-glass"></i>
+                <input type="search" placeholder="@(ViewData["SearchPlaceholder"] ?? "Поиск...")" aria-label="Поиск" />
+            </label>
+        </header>
+        <main class="content">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<script src="~/js/auth.js" asp-append-version="true"></script>
+<script src="~/js/app.js" asp-append-version="true"></script>
+</body>
+</html>

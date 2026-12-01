@@ -1,0 +1,225 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Дашборд";
+    ViewData["Nav"] = "home";
+    ViewData["SearchPlaceholder"] = "Поиск студента...";
+    ViewData["SidebarGroups"] = Model.Groups;
+    ViewData["SidebarGroupId"] = Model.GroupId;
+    Layout = "_AppLayout";
+
+    string Num(decimal? v, string fmt = "0.00") => v.HasValue ? v.Value.ToString(fmt) : "—";
+    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
+    var maxRisk = Model.RiskByGroup.Count == 0 ? 1 : Model.RiskByGroup.Max(r => r.Count);
+    var scopeCaption = Model.GroupId.HasValue
+        ? Model.Groups.First(g => g.Id == Model.GroupId).Name
+        : "По всем группам";
+}
+
+<!-- Карточки показателей -->
+<section class="stats">
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-users"></i>Всего студентов</div>
+        <div class="stat-body">
+            <div class="stat-value">@Model.TotalStudents</div>
+            <div class="stat-caption">@scopeCaption</div>
+        </div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-users"></i>Средний балл</div>
+        <div class="stat-body">
+            <div class="stat-value">@Num(Model.AverageGrade)</div>
+            <div class="stat-caption">За @Model.MonthLabel.ToLower()</div>
+        </div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-users"></i>Посещаемость</div>
+        <div class="stat-body">
+            <div class="stat-value">@Pct(Model.AttendancePercent)</div>
+            <div class="stat-caption">За @Model.MonthLabel.ToLower()</div>
+        </div>
+    </div>
+    <div class="stat">
+        <div class="stat-head">
+            <i class="ph ph-users"></i>В зоне риска
+            @if (Model.AtRiskCount > 0) { <i class="ph ph-warning stat-warning"></i> }
+        </div>
+        <div class="stat-body">
+            <div class="stat-value">@Model.AtRiskCount</div>
+            <div class="stat-caption">По порогам на @Model.MonthLabel.ToLower()</div>
+        </div>
+    </div>
+</section>
+
+<section class="dash-row">
+    <!-- Посещаемость по неделям -->
+    <div class="panel">
+        <div class="panel-head">
+            <div class="panel-title"><i class="ph ph-users"></i>Посещаемость по неделям</div>
+            <form method="get" class="inline-select">
+                <input type="hidden" name="groupId" value="@Model.GroupId" />
+                <span>@Model.MonthLabel</span>
+                <select name="month" onchange="this.form.submit()" aria-label="Месяц">
+                    @foreach (var m in Model.Months)
+                    {
+                        <option value="@m.Value" selected="@(m.Value == Model.Month)">@m.Label</option>
+                    }
+                </select>
+                <i class="ph ph-caret-down"></i>
+            </form>
+        </div>
+        <div class="panel-body">
+            <div class="kpi">
+                <span class="kpi-value">@(Model.AttendancePercent.HasValue ? Model.AttendancePercent.Value.ToString("0.#") + "%" : "—")</span>
+                @if (Model.AttendanceDelta.HasValue)
+                {
+                    var d = Model.AttendanceDelta.Value;
+                    <span class="kpi-delta @(d < 0 ? "down" : "up")" data-tooltip="К прошлому месяцу, в процентных пунктах">
+                        @(d >= 0 ? "+" : "−")@Math.Abs(d).ToString("0.0") п.п.
+                    </span>
+                }
+            </div>
+
+            @if (Model.Weeks.Count == 0)
+            {
+                <p class="empty">Нет данных за этот месяц</p>
+            }
+            else
+            {
+                <div class="chart">
+                    <div class="chart-plot">
+                        @foreach (var y in new[] { 100, 80, 60, 40, 20, 0 })
+                        {
+                            <div class="chart-gridline" style="bottom: @y%"><span>@y%</span></div>
+                        }
+                        <div class="chart-bars">
+                            @foreach (var w in Model.Weeks)
+                            {
+                                <div class="chart-bar" style="height: @((w.Percent ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            }
+                        </div>
+                    </div>
+                    <div class="chart-labels">
+                        @foreach (var w in Model.Weeks)
+                        {
+                            <div><span>@Pct(w.Percent)</span><small>@w.Label</small></div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Зона риска по группам -->
+    <div class="panel">
+        <div class="panel-head">
+            <div class="panel-title"><i class="ph ph-users"></i>Зона риска</div>
+        </div>
+        <div class="panel-body">
+            @if (Model.RiskByGroup.Count == 0)
+            {
+                <p class="empty">Нет студентов в зоне риска</p>
+            }
+            else
+            {
+                <div class="risk-list">
+                    @foreach (var r in Model.RiskByGroup)
+                    {
+                        var width = (int)Math.Round(r.Count * 100.0 / maxRisk);
+                        <a class="risk-row" asp-route-groupId="@r.GroupId" asp-route-month="@Model.Month"
+                           data-tooltip="@r.Count студ. в зоне риска">
+                            <div class="risk-track"><div class="risk-bar" style="width: @width%">@r.Name</div></div>
+                            <span class="risk-value">@r.Count</span>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Таблица групп -->
+<section class="groups">
+    <div class="groups-head">
+        <div class="panel-title"><i class="ph ph-users"></i>Группы</div>
+        <span class="count-badge">@Model.Rows.Count</span>
+    </div>
+    <div class="groups-body">
+        <form method="get" class="filters">
+            <label class="select-btn">
+                <i class="ph ph-users"></i>
+                <span>@(Model.GroupId.HasValue ? Model.Groups.First(g => g.Id == Model.GroupId).Name : "Все группы")</span>
+                <i class="ph ph-caret-down"></i>
+                <select name="groupId" onchange="this.form.submit()" aria-label="Группа">
+                    <option value="">Все группы</option>
+                    @foreach (var g in Model.Groups)
+                    {
+                        <option value="@g.Id" selected="@(g.Id == Model.GroupId)">@g.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="select-btn">
+                <i class="ph ph-calendar-blank"></i>
+                <span>@Model.MonthLabel</span>
+                <i class="ph ph-caret-down"></i>
+                <select name="month" onchange="this.form.submit()" aria-label="Месяц">
+                    @foreach (var m in Model.Months)
+                    {
+                        <option value="@m.Value" selected="@(m.Value == Model.Month)">@m.Label</option>
+                    }
+                </select>
+            </label>
+        </form>
+
+        <div class="table-wrap">
+            <table class="table">
+                <colgroup>
+                    <col style="width: 12%" /><col style="width: 22%" /><col style="width: 14%" />
+                    <col style="width: 12%" /><col style="width: 12%" /><col style="width: 14%" /><col style="width: 14%" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>Группа</th><th>Специальность</th><th>Куратор</th>
+                        <th>Студентов</th><th>Ср. балл</th><th>Посещаемость</th><th>Риск</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td>@r.Name</td>
+                            <td>@r.Specialty</td>
+                            <td>@r.Curator</td>
+                            <td class="num">@r.Students</td>
+                            <td class="num">@Num(r.AverageGrade)</td>
+                            <td class="num">@Pct(r.AttendancePercent)</td>
+                            <td>
+                                @if (r.AtRisk > 0)
+                                {
+                                    <span class="badge badge-danger">@r.AtRisk @Plural(r.AtRisk)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge badge-neutral">Нет</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="7" class="empty">Групп пока нет</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+@functions {
+    static string Plural(int n)
+    {
+        var m10 = n % 10; var m100 = n % 100;
+        if (m10 == 1 && m100 != 11) return "студент";
+        if (m10 is >= 2 and <= 4 && (m100 < 12 || m100 > 14)) return "студента";
+        return "студентов";
+    }
+}

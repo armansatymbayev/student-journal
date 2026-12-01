@@ -1,0 +1,194 @@
+@model StudentHomeViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Главная";
+    ViewData["Nav"] = "home";
+    Layout = "_AppLayout";
+
+    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string Delta(decimal? d) => d.HasValue ? (d >= 0 ? "+" : "−") + Math.Abs(d.Value).ToString("0.00") : "";
+    string Tone(int g) => g switch { 5 => "success", 4 => "primary", 3 => "warning", _ => "danger" };
+
+    // Координаты графика: шкала 2–5, точки в центрах колонок
+    const decimal Min = 2m, Max = 5m;
+    var n = Math.Max(Model.Points.Count, 1);
+    string X(int i) => ((i + 0.5) * 100.0 / n).ToString("0.###", CultureInfo.InvariantCulture);
+    string Y(decimal v) => ((double)((Max - Math.Clamp(v, Min, Max)) / (Max - Min)) * 100).ToString("0.###", CultureInfo.InvariantCulture);
+    // Линия с разрывами там, где за период нет оценок
+    string LinePath(Func<ChartPoint, decimal?> sel)
+    {
+        var sb = new System.Text.StringBuilder(); var pen = false;
+        for (int i = 0; i < Model.Points.Count; i++)
+        {
+            var v = sel(Model.Points[i]);
+            if (v is null) { pen = false; continue; }
+            sb.Append(pen ? " L " : " M ").Append(X(i)).Append(' ').Append(Y(v.Value));
+            pen = true;
+        }
+        return sb.ToString();
+    }
+}
+
+<div class="page-title">
+    <h1>@Model.Greeting</h1>
+    <p>@Model.Subtitle</p>
+</div>
+
+<!-- Карточки -->
+<section class="stats stats-3">
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
+        <div class="stat-body">
+            <div class="stat-value">@Num(Model.AverageGrade)</div>
+            <div class="stat-caption">@(Model.AverageDelta.HasValue ? $"{Delta(Model.AverageDelta)} к {Model.PrevMonthDative}" : $"за {Model.MonthLower}")</div>
+        </div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
+        <div class="stat-body">
+            <div class="stat-value">@(Model.AttendancePercent.HasValue ? Model.AttendancePercent.Value.ToString("0.0") + "%" : "—")</div>
+            <div class="stat-caption">за @Model.MonthLower</div>
+        </div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-calendar-x"></i>Пропуски</div>
+        <div class="stat-body">
+            <div class="stat-value">@Model.Absences</div>
+            <div class="stat-caption">@(Model.ExcusedAbsences > 0 ? $"{Model.ExcusedAbsences} по уважительной причине" : $"за {Model.MonthLower}")</div>
+        </div>
+    </div>
+</section>
+
+<section class="dash-row dash-row-even">
+    <!-- Пары на сегодня -->
+    <div class="block">
+        <div class="block-head">
+            <div class="panel-title"><i class="ph ph-clock"></i>Список пар на сегодня</div>
+            <a href="#">Расписание</a>
+        </div>
+        <div class="block-body">
+            <div class="block-inner list">
+                @if (Model.TodayLessons.Count == 0)
+                {
+                    <p class="empty">Сегодня пар нет</p>
+                }
+                @foreach (var l in Model.TodayLessons)
+                {
+                    <div class="list-row">
+                        <div class="list-time">
+                            <span class="list-meta">@l.Pair</span>
+                            <span class="list-title">@l.Time</span>
+                        </div>
+                        <div class="list-main">
+                            <span class="list-meta">@l.Meta</span>
+                            <span class="list-title">@l.Subject</span>
+                        </div>
+                        <span class="pill pill-@l.Tone">@l.Status</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Последние оценки -->
+    <div class="block">
+        <div class="block-head">
+            <div class="panel-title"><i class="ph ph-star"></i>Последние оценки</div>
+            <a href="#">Все оценки</a>
+        </div>
+        <div class="block-body">
+            <div class="block-inner list">
+                @if (Model.RecentGrades.Count == 0)
+                {
+                    <p class="empty">Оценок пока нет</p>
+                }
+                @foreach (var g in Model.RecentGrades)
+                {
+                    <div class="list-row">
+                        <span class="pill pill-@Tone(g.Value)">@g.Value</span>
+                        <div class="list-main">
+                            <span class="list-meta">@g.Meta</span>
+                            <span class="list-title">@g.Subject</span>
+                        </div>
+                        <span class="list-date">@g.Date</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Динамика среднего балла -->
+<section class="block">
+    <div class="block-head block-head-tall">
+        <div class="panel-title"><i class="ph ph-chart-line"></i>Динамика среднего балла</div>
+        <form method="get">
+            <label class="select-btn">
+                <i class="ph ph-calendar-blank"></i>
+                <span>@(Model.Period == "months" ? "По месяцам" : "По неделям")</span>
+                <i class="ph ph-caret-down"></i>
+                <select name="period" onchange="this.form.submit()" aria-label="Период">
+                    <option value="weeks" selected="@(Model.Period == "weeks")">По неделям</option>
+                    <option value="months" selected="@(Model.Period == "months")">По месяцам</option>
+                </select>
+            </label>
+        </form>
+    </div>
+    <div class="block-body">
+        <div class="block-inner block-chart">
+            <div class="chart-top">
+                <div class="kpi">
+                    <span class="kpi-value">@Num(Model.AverageGrade)</span>
+                    @if (Model.AverageDelta.HasValue)
+                    {
+                        <span class="kpi-delta @(Model.AverageDelta < 0 ? "down" : "up")">@Delta(Model.AverageDelta) к @Model.PrevMonthDative</span>
+                    }
+                </div>
+                <div class="legend">
+                    <span class="legend-item"><i class="legend-mark mine"></i>Вы</span>
+                    <span class="legend-item"><i class="legend-mark group"></i>Средний по группе</span>
+                    <span class="legend-item"><i class="legend-mark threshold"></i>Порог зоны риска</span>
+                </div>
+            </div>
+
+            <div class="line-chart">
+                <div class="line-chart-y">
+                    @foreach (var v in new[] { 5, 4, 3, 2 })
+                    {
+                        <span style="top: @Y(v)%">@v.ToString("0.0")</span>
+                    }
+                </div>
+                <div class="line-chart-plot">
+                    @foreach (var v in new[] { 5, 4, 3, 2 })
+                    {
+                        <div class="lc-hline" style="top: @Y(v)%"></div>
+                    }
+                    @for (int i = 0; i < Model.Points.Count; i++)
+                    {
+                        <div class="lc-vline" style="left: @X(i)%"></div>
+                    }
+                    <div class="lc-threshold" style="top: @Y(Model.Threshold)%" data-tooltip="Порог зоны риска: @Model.Threshold.ToString("0.0")"></div>
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="@LinePath(p => p.Group)" class="lc-group" />
+                        <path d="@LinePath(p => p.Mine)" class="lc-mine" />
+                    </svg>
+                    @for (int i = 0; i < Model.Points.Count; i++)
+                    {
+                        var p = Model.Points[i];
+                        if (p.Mine.HasValue)
+                        {
+                            <span class="lc-dot" style="left: @X(i)%; top: @Y(p.Mine.Value)%"
+                                  data-tooltip="@p.Label: @p.Mine.Value.ToString("0.00")@(p.Group.HasValue ? $" · группа {p.Group.Value:0.00}" : "")"></span>
+                        }
+                    }
+                </div>
+                <div class="line-chart-x">
+                    @foreach (var p in Model.Points)
+                    {
+                        <span>@p.Label</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
