@@ -153,7 +153,7 @@ a:hover { text-decoration: underline; }
     flex: 1; min-width: 0; height: 100%;
     border: 0; outline: 0; padding: 0; background: transparent;
     font: inherit; color: var(--text-primary);
-    font-size: 14px; line-height: 20px; letter-spacing: 0.02em; /* Body S */
+    font-size: 16px; line-height: 24px; letter-spacing: 0.015em; /* Body M/Medium */
 }
 .input-field input::placeholder { color: var(--text-secondary); }
 .input-field:focus-within { border-color: var(--border-focus); box-shadow: var(--shadow-xs), var(--ring-focus); }
