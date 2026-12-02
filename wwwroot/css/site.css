@@ -309,7 +309,7 @@ a:hover { text-decoration: underline; }
     border-right: 1px solid var(--border-subtle);
 }
 .sidebar-header { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); }
-.sidebar-top { display: flex; align-items: center; justify-content: space-between; height: 28px; padding-right: 6px; }
+.sidebar-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); height: 28px; padding-right: var(--space-2); }
 .sidebar-top img { height: 28px; width: auto; display: block; }
 .icon-btn {
     display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer;
@@ -319,9 +319,9 @@ a:hover { text-decoration: underline; }
 
 .group-switcher {
     position: relative; display: flex; align-items: center; gap: var(--space-2);
-    height: 28px; padding: 6px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+    height: 32px; padding: 6px var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
     background: var(--bg-surface);
-    font-size: 12px; line-height: 16px; letter-spacing: 0.01em;
+    font-size: 14px; line-height: 20px; letter-spacing: 0.02em;
 }
 .group-switcher:hover { background: var(--bg-subtle); }
 .group-switcher-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -339,15 +339,15 @@ a:hover { text-decoration: underline; }
 .nav-items { display: flex; flex-direction: column; gap: var(--space-2); }
 .nav-item {
     display: flex; align-items: center; gap: var(--space-2);
-    padding: 6px; border-radius: var(--radius-sm);
-    font-size: 12px; line-height: 16px; letter-spacing: 0.01em;
+    padding: 6px var(--space-2); border-radius: var(--radius-sm);
+    font-size: 14px; line-height: 20px; letter-spacing: 0.02em;
     color: var(--text-primary); text-decoration: none !important;
 }
 .nav-item i { font-size: 16px; color: var(--icon-secondary); }
 .nav-item:hover { background: var(--bg-subtle); }
 .nav-item.active { background: var(--bg-muted); }
 .nav-item.active i { color: var(--icon-primary); }
-.nav-count { margin-left: auto; color: var(--text-danger); }
+.nav-count { margin-left: auto; color: var(--text-danger); font-size: 12px; line-height: 16px; letter-spacing: 0.01em; }
 
 .user-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); }
 .avatar {
