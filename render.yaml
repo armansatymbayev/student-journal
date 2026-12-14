@@ -6,16 +6,14 @@ services:
     healthCheckPath: /Account/Login
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: student-journal-db
-          property: connectionString
+        sync: false # строка подключения Neon, задаётся в панели Render
       - key: SeedDemoData
         value: "true"
       - key: SeedAdmin__Email
         value: admin@kvptk.kz
       - key: SeedAdmin__Password
         sync: false # задай в панели Render, в репозитории пароля нет
-
-databases:
-  - name: student-journal-db
-    plan: free
+      - key: Email__Brevo__ApiKey
+        sync: false # ключ Brevo API, задаётся в панели Render
+      - key: Email__From
+        sync: false # подтверждённый в Brevo адрес отправителя
