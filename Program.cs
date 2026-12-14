@@ -55,7 +55,12 @@ if (!string.IsNullOrWhiteSpace(googleId) && !string.IsNullOrWhiteSpace(googleSec
     });
 }
 
-builder.Services.AddScoped<IEmailSender, ConsoleEmailSender>();
+// Письма: если задан ключ Brevo — реальная отправка по HTTPS, иначе вывод в лог (разработка)
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Brevo:ApiKey"])
+    && !string.IsNullOrWhiteSpace(builder.Configuration["Email:From"]))
+    builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>();
+else
+    builder.Services.AddScoped<IEmailSender, ConsoleEmailSender>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<StudentDashboardService>();
 
