@@ -622,3 +622,99 @@ a:hover { text-decoration: underline; }
 .lc-dot:hover { background: var(--bg-primary); }
 .line-chart-x { grid-column: 2; display: flex; }
 .line-chart-x span { flex: 1; text-align: center; font-size: 12px; line-height: 16px; letter-spacing: 0.01em; color: var(--text-secondary); }
+
+/* =========================================================
+   Страницы студента: оценки, посещаемость, расписание, профиль
+   ========================================================= */
+.table-scroll { overflow-x: auto; }
+.table-scroll .table { min-width: 640px; }
+.table td a { color: var(--text-primary); text-decoration: none; }
+.table td a:hover { color: var(--text-link); }
+.table td.empty { text-align: center; color: var(--text-secondary); }
+.grade-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.table-grades th:nth-child(3), .table-grades td:nth-child(3) { width: 32%; }
+
+.back-link { display: inline-flex; align-items: center; gap: var(--space-2); width: fit-content; color: var(--text-secondary); text-decoration: none; }
+.back-link:hover { color: var(--text-primary); }
+.filters a.select-btn { text-decoration: none; color: var(--text-primary); }
+
+/* Сетка недели */
+.schedule-wrap { padding: 0; overflow: hidden; gap: 0; }
+.schedule-grid { display: grid; grid-template-columns: 140px repeat(6, minmax(0, 1fr)); }
+.schedule-corner, .schedule-day, .schedule-pair, .schedule-cell { border-bottom: 1px solid var(--border-default); }
+.schedule-day { padding: var(--space-3) var(--space-4); font-weight: 500; background: var(--bg-subtle); }
+.schedule-day.is-today { color: var(--text-link); background: var(--bg-primary-soft); }
+.schedule-corner { background: var(--bg-subtle); }
+.schedule-pair { display: flex; flex-direction: column; gap: 4px; padding: var(--space-3) var(--space-4); background: var(--bg-subtle); }
+.schedule-cell { display: flex; flex-direction: column; gap: var(--space-2); min-height: 72px; padding: var(--space-2); border-left: 1px solid var(--border-default); }
+.schedule-cell.is-today { background: var(--bg-primary-soft); }
+.schedule-lesson { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); background: var(--bg-page); border: 1px solid var(--border-default); border-radius: var(--radius-sm); }
+.schedule-lesson .list-title { font-size: 14px; line-height: 20px; white-space: normal; }
+.schedule-lesson .list-meta { font-size: 12px; line-height: 16px; white-space: normal; }
+.schedule-list { display: none; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
+.schedule-list-title { font-weight: 500; }
+.schedule-list-title.is-today { color: var(--text-link); }
+
+/* Профиль */
+.info-list { display: flex; flex-direction: column; margin: 0; }
+.info-list > div { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; }
+.info-list > div + div { border-top: 1px solid var(--border-default); }
+.info-list dt { color: var(--text-secondary); }
+.info-list dd { margin: 0; text-align: right; }
+
+/* Уведомления */
+.alert { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; }
+.alert i { font-size: 16px; margin-top: 2px; }
+.alert-success { background: var(--bg-success-soft); color: var(--text-success); border-color: var(--border-default); }
+.alert-error { background: var(--bg-danger-soft); color: var(--text-danger); border-color: var(--border-danger); }
+
+/* Планшет и телефон */
+@media (max-width: 900px) {
+    .app { flex-direction: column; }
+    .sidebar { position: static; width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+    .sidebar .nav { flex-direction: row; flex-wrap: wrap; overflow: visible; }
+    .sidebar .nav-section { display: contents; }
+    .sidebar .nav-label, .sidebar .nav-divider { display: none; }
+    .sidebar .nav-items { flex-direction: row; flex-wrap: wrap; }
+    .sidebar .user-menu { display: none; }
+    .search { display: none; }
+    .stats, .stats-3, .dash-row, .dash-row-even { grid-template-columns: 1fr; }
+    .filters { flex-wrap: wrap; }
+    .block-head { flex-wrap: wrap; }
+    .schedule-grid { display: none; }
+    .schedule-list { display: flex; }
+}
+.menu a.menu-item { text-decoration: none; }
+
+/* ---------- Преподаватель, куратор, администратор ---------- */
+.alert-warning { background: var(--bg-warning-soft); border-color: var(--icon-warning); color: var(--text-warning); }
+.alert-warning i { color: var(--icon-warning); }
+.btn-sm { height: 32px; padding: 0 var(--space-3); font-size: 14px; }
+.text-disabled { color: var(--text-disabled); }
+.page-filters { margin-bottom: var(--space-4); }
+.row-link { text-decoration: none; color: inherit; }
+.row-link:hover { background: var(--bg-muted); }
+.row-actions { text-align: right; white-space: nowrap; }
+.row-actions form { display: inline; }
+
+.plain-select {
+    flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
+    font: inherit; color: var(--text-primary);
+}
+.cell-select, .cell-input {
+    height: 32px; padding: 0 var(--space-2);
+    background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+    font: inherit; color: var(--text-primary);
+}
+.cell-select:focus, .cell-input:focus { outline: 0; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
+.cell-input { width: 100%; min-width: 160px; }
+
+.dialog {
+    border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+    padding: 0; background: var(--bg-surface); color: var(--text-primary);
+    width: min(440px, calc(100vw - 32px));
+    margin: auto;
+}
+.dialog::backdrop { background: rgba(54, 45, 53, 0.4); }
+.dialog-body { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-6); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }

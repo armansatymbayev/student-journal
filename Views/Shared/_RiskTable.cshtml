@@ -1,0 +1,47 @@
+@model IEnumerable<RiskStudentRow>
+@{
+    var showGroup = ViewData["ShowGroup"] is true;
+    var controller = ViewData["StudentController"] as string;
+    var cols = showGroup ? 7 : 6;
+    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
+}
+<div class="table-wrap table-scroll">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Студент</th>
+                @if (showGroup) { <th>Группа</th> }
+                <th>Ср. балл</th>
+                <th>Посещаемость</th>
+                <th>Пропуски</th>
+                <th>Неуд.</th>
+                <th>Риск</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model)
+        {
+            <tr>
+                <td>
+                    @if (controller is not null)
+                    {
+                        <a asp-controller="@controller" asp-action="Student" asp-route-id="@r.Id">@r.FullName</a>
+                    }
+                    else { @r.FullName }
+                </td>
+                @if (showGroup) { <td>@r.Group</td> }
+                <td class="num">@Num(r.Average)</td>
+                <td class="num">@Pct(r.AttendancePercent)</td>
+                <td class="num">@r.AbsentHours ч</td>
+                <td class="num">@r.Unsatisfactory</td>
+                <td><span class="pill pill-@r.LevelTone">@r.LevelName</span></td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="@cols" class="empty">Студентов нет</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

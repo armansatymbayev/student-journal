@@ -1,0 +1,68 @@
+@model StatementViewModel
+@{
+    ViewData["Title"] = "Ведомость";
+    ViewData["Nav"] = "statement";
+    Layout = "_AppLayout";
+    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string Tone(int g) => g switch { 5 => "success", 4 => "primary", 3 => "warning", _ => "danger" };
+}
+
+<div class="page-title">
+    <h1>Ведомость</h1>
+    <p>@(Model.AssignmentId == 0 ? "Нагрузка не назначена" : Model.Subtitle)</p>
+</div>
+
+<section class="stats stats-3">
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-star"></i>Средний балл группы</div>
+        <div class="stat-body"><div class="stat-value">@Num(Model.GroupAverage)</div><div class="stat-caption">по дисциплине</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
+        <div class="stat-body"><div class="stat-value">@(Model.GroupAttendance.HasValue ? Model.GroupAttendance.Value.ToString("0.0") + "%" : "—")</div><div class="stat-caption">за семестр</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-warning-circle"></i>Двойки</div>
+        <div class="stat-body"><div class="stat-value">@Model.Unsatisfactory</div><div class="stat-caption">за семестр</div></div>
+    </div>
+</section>
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-clipboard-text"></i>Студенты <span class="count-badge">@Model.Rows.Count</span></div>
+        <form method="get" class="filters">
+            <label class="select-btn">
+                <i class="ph ph-book-open"></i>
+                <span>@(Model.Assignments.FirstOrDefault(o => o.Value == Model.AssignmentId.ToString())?.Label ?? "Дисциплина")</span>
+                <i class="ph ph-caret-down"></i>
+                <select name="assignmentId" onchange="this.form.submit()" aria-label="Дисциплина и группа">
+                    @foreach (var o in Model.Assignments)
+                    {
+                        <option value="@o.Value" selected="@(o.Value == Model.AssignmentId.ToString())">@o.Label</option>
+                    }
+                </select>
+            </label>
+            <a class="select-btn" asp-action="Download" asp-route-type="grades" asp-route-assignmentId="@Model.AssignmentId"><i class="ph ph-download-simple"></i>Экспорт</a>
+        </form>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Студент</th><th>Оценки</th><th>Ср. балл</th><th>Пропуски</th><th>Итог</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td>@r.Name</td>
+                        <td><div class="grade-chips">@foreach (var g in r.Grades) { <span class="pill pill-@Tone(g)">@g</span> }@if (r.Grades.Count == 0) { <span class="text-disabled">—</span> }</div></td>
+                        <td class="num">@Num(r.Average)</td>
+                        <td class="num">@r.Absences</td>
+                        <td><span class="pill pill-@r.Tone">@r.Result</span></td>
+                    </tr>
+                }
+                @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="empty">Студентов нет</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

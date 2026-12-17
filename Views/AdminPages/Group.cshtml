@@ -1,0 +1,39 @@
+@model AdminGroupViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["Nav"] = "groups";
+    Layout = "_AppLayout";
+    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
+}
+
+<a class="back-link" asp-action="Groups"><i class="ph ph-arrow-left"></i>Все группы</a>
+
+<div class="page-title">
+    <h1>@Model.Name</h1>
+    <p>@Model.Subtitle</p>
+</div>
+
+<section class="stats stats-3">
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
+        <div class="stat-body"><div class="stat-value">@Num(Model.Average)</div><div class="stat-caption">за месяц</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
+        <div class="stat-body"><div class="stat-value">@Pct(Model.Attendance)</div><div class="stat-caption">за месяц</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-warning"></i>В зоне риска</div>
+        <div class="stat-body"><div class="stat-value">@Model.AtRisk</div><div class="stat-caption">студентов</div></div>
+    </div>
+</section>
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-users"></i>Студенты <span class="count-badge">@Model.Rows.Count</span></div>
+    </div>
+    <div class="block-body">
+        <partial name="_RiskTable" model="Model.Rows" />
+    </div>
+</section>

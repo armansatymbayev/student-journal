@@ -1,0 +1,72 @@
+@model AdminGroupsViewModel
+@{
+    ViewData["Title"] = "Группы и студенты";
+    ViewData["Nav"] = "groups";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>Группы и студенты</h1>
+    <p>Учебные группы колледжа и их кураторы</p>
+</div>
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-graduation-cap"></i>Группы <span class="count-badge">@Model.Rows.Count</span></div>
+        <div class="filters">
+            <form method="get" class="search">
+                <i class="ph ph-magnifying-glass"></i>
+                <input name="q" value="@Model.Query" placeholder="Поиск по группам" aria-label="Поиск" />
+            </form>
+            <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-group"><i class="ph ph-plus"></i>Добавить группу</button>
+        </div>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Группа</th><th>Специальность</th><th>Курс</th><th>Куратор</th><th>Студентов</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var g in Model.Rows)
+                {
+                    <tr>
+                        <td><a asp-action="Group" asp-route-id="@g.Id">@g.Name</a></td>
+                        <td>@g.Specialty</td>
+                        <td class="num">@g.Course</td>
+                        <td>@g.Curator</td>
+                        <td class="num">@g.Students</td>
+                        <td class="row-actions">
+                            <form method="post" asp-action="DeleteGroup" asp-route-id="@g.Id" data-confirm="Удалить группу «@g.Name»?">
+                                <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="empty">Группы не найдены</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<dialog id="add-group" class="dialog">
+    <form method="post" asp-action="CreateGroup" class="dialog-body form">
+        <div class="card-heading"><h1>Новая группа</h1><p>Укажите название, специальность и курс</p></div>
+        <div class="fields">
+            <div class="input"><label class="input-label" for="g-name">Название</label><div class="input-field"><input id="g-name" name="name" required maxlength="50" placeholder="9-2-ПОИС-24" /></div></div>
+            <div class="input"><label class="input-label" for="g-spec">Специальность</label><div class="input-field"><input id="g-spec" name="specialty" required maxlength="150" placeholder="Программное обеспечение" /></div></div>
+            <div class="input"><label class="input-label" for="g-course">Курс</label><div class="input-field">
+                <select id="g-course" name="course" class="plain-select">@for (var c = 1; c <= 4; c++) { <option value="@c">@c</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="g-cur">Куратор</label><div class="input-field">
+                <select id="g-cur" name="curatorId" class="plain-select">
+                    <option value="">Не назначен</option>
+                    @foreach (var o in Model.Curators) { <option value="@o.Value">@o.Label</option> }
+                </select></div></div>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+        </div>
+    </form>
+</dialog>

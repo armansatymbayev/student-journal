@@ -1,0 +1,42 @@
+@model List<AdminUserRow>
+@{
+    ViewData["Title"] = "Пользователи и роли";
+    ViewData["Nav"] = "users";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>Пользователи и роли</h1>
+    <p>Учётные записи системы</p>
+</div>
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-users"></i>Пользователи <span class="count-badge">@Model.Count</span></div>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>ФИО</th><th>Почта</th><th>Роль</th><th>Статус</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td>@u.FullName</td>
+                        <td>@u.Email</td>
+                        <td>@u.Roles</td>
+                        <td><span class="pill @(u.Active ? "pill-success" : "pill-neutral")">@(u.Active ? "Активен" : "Заблокирован")</span></td>
+                        <td class="row-actions">
+                            <form method="post" asp-action="ToggleUser" asp-route-id="@u.Id">
+                                <button type="submit" class="btn btn-secondary btn-sm">@(u.Active ? "Заблокировать" : "Разблокировать")</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

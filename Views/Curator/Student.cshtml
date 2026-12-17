@@ -1,0 +1,71 @@
+@model CuratorStudentViewModel
+@{
+    ViewData["Title"] = Model.FullName;
+    ViewData["Nav"] = "mygroup";
+    Layout = "_AppLayout";
+    var r = Model.Row;
+    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
+    string Tone(int g) => g switch { 5 => "success", 4 => "primary", 3 => "warning", _ => "danger" };
+}
+
+<a class="back-link" asp-action="Group"><i class="ph ph-arrow-left"></i>Моя группа</a>
+
+<div class="page-title">
+    <h1>@Model.FullName</h1>
+    <p>@Model.Subtitle</p>
+</div>
+
+@if (r.AtRisk || r.Warning)
+{
+    <div class="alert @(r.AtRisk ? "alert-error" : "alert-warning")">
+        <i class="ph ph-warning"></i>
+        <div>@Model.ReasonText</div>
+    </div>
+}
+
+<section class="stats">
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
+        <div class="stat-body"><div class="stat-value">@Num(r.Average)</div><div class="stat-caption">за месяц</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
+        <div class="stat-body"><div class="stat-value">@Pct(r.AttendancePercent)</div><div class="stat-caption">за месяц</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-calendar-x"></i>Пропуски</div>
+        <div class="stat-body"><div class="stat-value">@r.AbsentHours ч</div><div class="stat-caption">без уважительной причины</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-warning-circle"></i>Уровень риска</div>
+        <div class="stat-body"><div class="stat-value">@r.LevelName</div><div class="stat-caption">@(string.IsNullOrEmpty(r.Reason) ? "в норме" : r.Reason)</div></div>
+    </div>
+</section>
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-book-open"></i>Дисциплины <span class="count-badge">@Model.Subjects.Count</span></div>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Дисциплина</th><th>Преподаватель</th><th>Оценки</th><th>Ср. балл</th><th>Пропуски</th><th>Контроль</th></tr></thead>
+                <tbody>
+                @foreach (var s in Model.Subjects)
+                {
+                    <tr>
+                        <td>@s.Subject</td>
+                        <td>@s.Teacher</td>
+                        <td><div class="grade-chips">@foreach (var g in s.Grades) { <span class="pill pill-@Tone(g)">@g</span> }@if (s.Grades.Count == 0) { <span>—</span> }</div></td>
+                        <td class="num">@Num(s.Average)</td>
+                        <td class="num">@s.AbsentHours ч</td>
+                        <td>@s.Control</td>
+                    </tr>
+                }
+                @if (Model.Subjects.Count == 0) { <tr><td colspan="6" class="empty">Данных нет</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

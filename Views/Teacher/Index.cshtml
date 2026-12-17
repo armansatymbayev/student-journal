@@ -1,0 +1,91 @@
+@model TeacherHomeViewModel
+@{
+    ViewData["Title"] = "Главная";
+    ViewData["Nav"] = "home";
+    Layout = "_AppLayout";
+    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
+}
+
+<div class="page-title">
+    <h1>@Model.Greeting</h1>
+    <p>@Model.Subtitle</p>
+</div>
+
+<section class="stats">
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-users"></i>Группы</div>
+        <div class="stat-body"><div class="stat-value">@Model.Groups</div><div class="stat-caption">закреплено за вами</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-graduation-cap"></i>Студентов</div>
+        <div class="stat-body"><div class="stat-value">@Model.Students</div><div class="stat-caption">во всех группах</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head"><i class="ph ph-calendar-blank"></i>Пар сегодня</div>
+        <div class="stat-body"><div class="stat-value">@Model.PairsToday</div><div class="stat-caption">по расписанию</div></div>
+    </div>
+    <div class="stat">
+        <div class="stat-head">
+            <i class="ph ph-notebook"></i>Не заполнено
+            @if (Model.Unfilled > 0) { <i class="ph ph-warning stat-warning"></i> }
+        </div>
+        <div class="stat-body"><div class="stat-value">@Model.Unfilled</div><div class="stat-caption">журналов за сегодня</div></div>
+    </div>
+</section>
+
+<section class="dash-row dash-row-even">
+    <div class="block">
+        <div class="block-head">
+            <div class="panel-title"><i class="ph ph-clock"></i>Пары на сегодня</div>
+            <a asp-action="Schedule">Расписание</a>
+        </div>
+        <div class="block-body">
+            <div class="block-inner list">
+                @if (Model.Today.Count == 0) { <p class="empty">Сегодня пар нет</p> }
+                @foreach (var l in Model.Today)
+                {
+                    <a class="list-row row-link" asp-action="Journal" asp-route-lessonId="@l.LessonId">
+                        <div class="list-time">
+                            <span class="list-meta">@l.Pair</span>
+                            <span class="list-title">@l.Time</span>
+                        </div>
+                        <div class="list-main">
+                            <span class="list-meta">@l.Group</span>
+                            <span class="list-title">@l.Subject</span>
+                        </div>
+                        <span class="pill @(l.Filled ? "pill-success" : "pill-warning")">@(l.Filled ? "Заполнено" : "Не заполнено")</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="block">
+        <div class="block-head">
+            <div class="panel-title"><i class="ph ph-users"></i>Мои группы</div>
+        </div>
+        <div class="block-body">
+            <div class="block-inner list">
+                @if (Model.MyGroups.Count == 0) { <p class="empty">Нагрузка пока не назначена</p> }
+                @foreach (var g in Model.MyGroups)
+                {
+                    <div class="list-row">
+                        <div class="list-main">
+                            <span class="list-title">@g.Name</span>
+                            <span class="list-meta">@g.Students студентов</span>
+                        </div>
+                        <div class="list-time">
+                            <span class="list-meta">Посещаемость</span>
+                            <span class="list-title">@Pct(g.Attendance)</span>
+                        </div>
+                        <div class="list-time">
+                            <span class="list-meta">Ср. балл</span>
+                            <span class="list-title">@Num(g.Average)</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>

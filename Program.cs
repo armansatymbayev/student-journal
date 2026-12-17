@@ -58,6 +58,11 @@ if (!string.IsNullOrWhiteSpace(googleId) && !string.IsNullOrWhiteSpace(googleSec
 builder.Services.AddScoped<IEmailSender, ConsoleEmailSender>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<StudentDashboardService>();
+builder.Services.AddScoped<StudentPagesService>();
+builder.Services.AddScoped<ScheduleService>();
+builder.Services.AddScoped<TeacherService>();
+builder.Services.AddScoped<CuratorService>();
+builder.Services.AddScoped<AdminPagesService>();
 
 builder.Services.AddControllersWithViews();
 

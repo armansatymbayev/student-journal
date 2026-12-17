@@ -25,7 +25,7 @@ public class AnalyticsService
 
     private sealed class StudentStats
     {
-        public int Total, Present, Absent;
+        public int Total, Present, Absent, Excused;
         public List<int> Grades = new();
         public decimal? Avg => Grades.Count == 0 ? null : Math.Round((decimal)Grades.Average(), 2);
         public decimal? AttendancePercent => Total == 0 ? null : Math.Round(Present * 100m / Total, 1);
@@ -67,6 +67,7 @@ public class AnalyticsService
             s.Total++;
             if (IsPresent(a.Status)) s.Present++;
             if (a.Status == AttendanceStatus.Absent) s.Absent++;
+            if (a.Status == AttendanceStatus.ExcusedAbsent) s.Excused++;
         }
         foreach (var g in grades)
         {
@@ -75,6 +76,44 @@ public class AnalyticsService
         }
         return result;
     }
+
+    /// <summary>Студенты выбранных групп (null — все) с показателями за период и признаком зоны риска.</summary>
+    public async Task<List<RiskStudentRow>> GetStudentRowsAsync(IReadOnlyCollection<int>? groupIds, DateOnly from, DateOnly to)
+    {
+        var settings = await _db.RiskSettings.AsNoTracking().FirstAsync();
+        var idList = groupIds?.ToList();
+        var allGroups = idList is null;
+        var students = await _db.Students.AsNoTracking()
+            .Where(s => allGroups || idList!.Contains(s.GroupId))
+            .Select(s => new { s.Id, s.GroupId, GroupName = s.Group.Name, s.User.LastName, s.User.FirstName, s.User.MiddleName })
+            .ToListAsync();
+        var ids = students.Select(s => s.Id).ToHashSet();
+        var stats = await LoadStatsAsync(from, to, ids);
+
+        var rows = new List<RiskStudentRow>();
+        foreach (var s in students.OrderBy(x => x.LastName).ThenBy(x => x.FirstName))
+        {
+            stats.TryGetValue(s.Id, out var st);
+            st ??= new StudentStats();
+            var absentPct = st.Total == 0 ? 0m : Math.Round(st.Absent * 100m / st.Total, 1);
+            var avg = st.Avg;
+            var unsat = st.Grades.Count(g => g == 2);
+            var atRisk = IsAtRisk(st, settings);
+            string reason = "";
+            if (atRisk)
+                reason = absentPct > settings.MaxAbsencePercent ? "Пропуски"
+                    : avg.HasValue && avg.Value < settings.MinAverageGrade ? "Низкий балл" : "Неуд. оценки";
+            var warning = !atRisk && (absentPct > settings.MaxAbsencePercent * 0.7m
+                || (avg.HasValue && avg.Value < settings.MinAverageGrade + 0.3m));
+            rows.Add(new RiskStudentRow(
+                s.Id, $"{s.LastName} {s.FirstName}", ShortName(s.LastName, s.FirstName, s.MiddleName),
+                s.GroupId, s.GroupName, avg, st.AttendancePercent, absentPct,
+                st.Absent * 2, st.Excused * 2, unsat, atRisk, warning, reason));
+        }
+        return rows;
+    }
+
+    public Task<RiskSettings> GetSettingsAsync() => _db.RiskSettings.AsNoTracking().FirstAsync();
 
     public async Task<AdminDashboardViewModel> GetDashboardAsync(int? groupId, string? month)
     {

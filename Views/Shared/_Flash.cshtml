@@ -1,0 +1,8 @@
+@if (TempData["Saved"] is string saved)
+{
+    <div class="alert alert-success"><i class="ph ph-check-circle"></i><div>@saved</div></div>
+}
+@if (TempData["Error"] is string failed)
+{
+    <div class="alert alert-error"><i class="ph ph-warning-circle"></i><div>@failed</div></div>
+}

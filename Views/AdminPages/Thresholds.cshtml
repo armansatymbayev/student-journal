@@ -1,0 +1,43 @@
+@model ThresholdsInput
+@{
+    ViewData["Title"] = "Пороги зоны риска";
+    ViewData["Nav"] = "thresholds";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>Пороги зоны риска</h1>
+    <p>Студент попадает в зону риска, если превышен любой из порогов</p>
+</div>
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-sliders-horizontal"></i>Параметры</div>
+    </div>
+    <div class="block-body">
+        <div class="block-inner">
+            <form method="post" class="form">
+                <div class="fields">
+                    <div class="input">
+                        <label class="input-label" asp-for="MaxAbsencePercent">Максимальная доля пропусков, %</label>
+                        <div class="input-field"><input asp-for="MaxAbsencePercent" type="number" step="0.1" /></div>
+                        <span asp-validation-for="MaxAbsencePercent" class="input-error"></span>
+                    </div>
+                    <div class="input">
+                        <label class="input-label" asp-for="MinAverageGrade">Минимальный средний балл</label>
+                        <div class="input-field"><input asp-for="MinAverageGrade" type="number" step="0.1" /></div>
+                        <span asp-validation-for="MinAverageGrade" class="input-error"></span>
+                    </div>
+                    <div class="input">
+                        <label class="input-label" asp-for="MaxUnsatisfactoryGrades">Максимум неудовлетворительных оценок</label>
+                        <div class="input-field"><input asp-for="MaxUnsatisfactoryGrades" type="number" /></div>
+                        <span asp-validation-for="MaxUnsatisfactoryGrades" class="input-error"></span>
+                    </div>
+                </div>
+                <div><button type="submit" class="btn btn-primary">Сохранить</button></div>
+            </form>
+        </div>
+    </div>
+</section>

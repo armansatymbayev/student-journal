@@ -1,0 +1,33 @@
+@model AdminRiskViewModel
+@{
+    ViewData["Title"] = "Зона риска";
+    ViewData["Nav"] = "risk";
+    Layout = "_AppLayout";
+    var groupId = Model.GroupId?.ToString() ?? "";
+}
+
+<div class="page-title">
+    <h1>Зона риска</h1>
+    <p>Студенты с высоким уровнем риска за выбранный месяц</p>
+</div>
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-warning"></i>Студенты <span class="count-badge">@Model.Rows.Count</span></div>
+        <form method="get" class="filters">
+            <label class="select-btn">
+                <i class="ph ph-users"></i>
+                <span>@(Model.Groups.FirstOrDefault(o => o.Value == groupId)?.Label ?? "Все группы")</span>
+                <i class="ph ph-caret-down"></i>
+                <select name="groupId" onchange="this.form.submit()" aria-label="Группа">
+                    <option value="" selected="@(groupId == "")">Все группы</option>
+                    @foreach (var o in Model.Groups) { <option value="@o.Value" selected="@(o.Value == groupId)">@o.Label</option> }
+                </select>
+            </label>
+            <input type="hidden" name="month" value="@Model.Month" />
+        </form>
+    </div>
+    <div class="block-body">
+        <partial name="_RiskTable" model="Model.Rows" view-data='new ViewDataDictionary(ViewData) { { "ShowGroup", true } }' />
+    </div>
+</section>

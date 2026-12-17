@@ -19,7 +19,11 @@ public class HomeController : Controller
         if (User.IsInRole(Roles.Student))
             return RedirectToAction("Index", "StudentHome");
 
-        // Кабинеты преподавателя, куратора и студента — следующие шаги
+        if (User.IsInRole(Roles.Teacher))
+            return RedirectToAction("Index", "Teacher");
+        if (User.IsInRole(Roles.Curator))
+            return RedirectToAction("Group", "Curator");
+
         var user = await _userManager.GetUserAsync(User);
         if (user is null)
             return RedirectToAction("Login", "Account");

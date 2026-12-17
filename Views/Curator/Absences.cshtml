@@ -1,0 +1,37 @@
+@model CuratorGroupViewModel
+@{
+    ViewData["Title"] = "Пропуски";
+    ViewData["Nav"] = "absences";
+    Layout = "_AppLayout";
+    var rows = Model.Rows.OrderByDescending(r => r.AbsentHours).ToList();
+}
+
+<div class="page-title">
+    <h1>Пропуски</h1>
+    <p>@Model.GroupName · за текущий месяц</p>
+</div>
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-calendar-x"></i>Пропуски студентов <span class="count-badge">@rows.Count</span></div>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Студент</th><th>Без причины</th><th>По уважительной</th><th>Доля пропусков</th></tr></thead>
+                <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <td><a asp-action="Student" asp-route-id="@r.Id">@r.FullName</a></td>
+                        <td class="num">@r.AbsentHours ч</td>
+                        <td class="num">@r.ExcusedHours ч</td>
+                        <td class="num">@r.AbsencePercent.ToString("0.0")%</td>
+                    </tr>
+                }
+                @if (rows.Count == 0) { <tr><td colspan="4" class="empty">Данных нет</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

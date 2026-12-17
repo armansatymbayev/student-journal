@@ -1,0 +1,13 @@
+@model StudentScheduleViewModel
+@{
+    ViewData["Title"] = "Расписание";
+    ViewData["Nav"] = "schedule";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>Расписание</h1>
+    <p>@Model.WeekLabel</p>
+</div>
+
+<partial name="_ScheduleBlock" model="Model" />

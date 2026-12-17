@@ -1,0 +1,57 @@
+@model List<AdminSubjectRow>
+@{
+    ViewData["Title"] = "Дисциплины";
+    ViewData["Nav"] = "subjects";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>Дисциплины</h1>
+    <p>Справочник учебных дисциплин</p>
+</div>
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-book-open"></i>Дисциплины <span class="count-badge">@Model.Count</span></div>
+        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-subject"><i class="ph ph-plus"></i>Добавить дисциплину</button>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Название</th><th>Часов</th><th>Преподавателей</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td>@s.Name</td>
+                        <td class="num">@(s.TotalHours?.ToString() ?? "—")</td>
+                        <td class="num">@s.Teachers</td>
+                        <td class="row-actions">
+                            <form method="post" asp-action="DeleteSubject" asp-route-id="@s.Id" data-confirm="Удалить дисциплину «@s.Name»?">
+                                <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0) { <tr><td colspan="4" class="empty">Дисциплин нет</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<dialog id="add-subject" class="dialog">
+    <form method="post" asp-action="CreateSubject" class="dialog-body form">
+        <div class="card-heading"><h1>Новая дисциплина</h1><p>Название и объём часов</p></div>
+        <div class="fields">
+            <div class="input"><label class="input-label" for="s-name">Название</label><div class="input-field"><input id="s-name" name="name" required maxlength="150" /></div></div>
+            <div class="input"><label class="input-label" for="s-hours">Всего часов</label><div class="input-field"><input id="s-hours" name="hours" type="number" min="1" max="2000" /></div></div>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+        </div>
+    </form>
+</dialog>

@@ -1,0 +1,78 @@
+@model StudentProfileViewModel
+@{
+    ViewData["Title"] = "Профиль";
+    ViewData["Nav"] = "profile";
+    Layout = "_AppLayout";
+    var saved = TempData["Saved"] as string;
+    bool Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0;
+    string Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage ?? "";
+}
+
+<div class="page-title">
+    <h1>Профиль</h1>
+    <p>Личные данные и безопасность аккаунта</p>
+</div>
+
+@if (!string.IsNullOrEmpty(saved))
+{
+    <div class="alert alert-success"><i class="ph ph-check-circle"></i><div>@saved</div></div>
+}
+
+<section class="dash-row dash-row-even">
+    <div class="block">
+        <div class="block-head">
+            <div class="panel-title"><i class="ph ph-user"></i>Личные данные</div>
+        </div>
+        <div class="block-body">
+            <div class="block-inner">
+                <dl class="info-list">
+                    <div><dt>ФИО</dt><dd>@Model.FullName</dd></div>
+                    <div><dt>Группа</dt><dd>@Model.Group</dd></div>
+                    <div><dt>Специальность</dt><dd>@Model.Specialty</dd></div>
+                    <div><dt>Курс</dt><dd>@Model.Course</dd></div>
+                    <div><dt>Куратор</dt><dd>@Model.Curator</dd></div>
+                    <div><dt>Номер зачётной книжки</dt><dd>@Model.RecordBook</dd></div>
+                    <div><dt>Email</dt><dd>@Model.Email</dd></div>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="block">
+        <div class="block-head">
+            <div class="panel-title"><i class="ph ph-lock-key"></i>Смена пароля</div>
+        </div>
+        <div class="block-body">
+            <div class="block-inner">
+                <form asp-action="ChangePassword" method="post" class="form" novalidate data-loading>
+                    @Html.AntiForgeryToken()
+                    <partial name="_FormErrors" />
+                    <div class="fields">
+                        <div class="input">
+                            <div class="input-label-row"><label class="input-label" for="CurrentPassword">Текущий пароль</label></div>
+                            <div class="input-field @(Invalid("CurrentPassword") ? "is-invalid" : "")">
+                                <input id="CurrentPassword" name="CurrentPassword" type="password" placeholder="Введите текущий пароль" autocomplete="current-password" />
+                            </div>
+                            <span class="input-error">@Err("CurrentPassword")</span>
+                        </div>
+                        <div class="input">
+                            <div class="input-label-row"><label class="input-label" for="NewPassword">Новый пароль</label></div>
+                            <div class="input-field @(Invalid("NewPassword") ? "is-invalid" : "")">
+                                <input id="NewPassword" name="NewPassword" type="password" placeholder="Введите новый пароль" autocomplete="new-password" />
+                            </div>
+                            <span class="input-error">@Err("NewPassword")</span>
+                        </div>
+                        <div class="input">
+                            <div class="input-label-row"><label class="input-label" for="ConfirmPassword">Повторите пароль</label></div>
+                            <div class="input-field @(Invalid("ConfirmPassword") ? "is-invalid" : "")">
+                                <input id="ConfirmPassword" name="ConfirmPassword" type="password" placeholder="Повторите новый пароль" autocomplete="new-password" />
+                            </div>
+                            <span class="input-error">@Err("ConfirmPassword")</span>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Сохранить пароль</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>

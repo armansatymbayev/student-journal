@@ -1,0 +1,61 @@
+@model AdminLoadViewModel
+@{
+    ViewData["Title"] = "Нагрузка";
+    ViewData["Nav"] = "load";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>Нагрузка</h1>
+    <p>Кто какую дисциплину ведёт в каких группах</p>
+</div>
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-bag-simple"></i>Нагрузка <span class="count-badge">@Model.Rows.Count</span></div>
+        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-load"><i class="ph ph-plus"></i>Назначить</button>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Преподаватель</th><th>Дисциплина</th><th>Группа</th><th>Период</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td>@r.Teacher</td><td>@r.Subject</td><td>@r.Group</td><td>@r.Period</td>
+                        <td class="row-actions">
+                            <form method="post" asp-action="DeleteLoad" asp-route-id="@r.Id" data-confirm="Удалить эту запись нагрузки?">
+                                <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="empty">Нагрузка не назначена</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<dialog id="add-load" class="dialog">
+    <form method="post" asp-action="CreateLoad" class="dialog-body form">
+        <div class="card-heading"><h1>Назначить нагрузку</h1><p>Текущий учебный год</p></div>
+        <div class="fields">
+            <div class="input"><label class="input-label" for="l-t">Преподаватель</label><div class="input-field">
+                <select id="l-t" name="teacherId" class="plain-select">@foreach (var o in Model.Teachers) { <option value="@o.Value">@o.Label</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="l-s">Дисциплина</label><div class="input-field">
+                <select id="l-s" name="subjectId" class="plain-select">@foreach (var o in Model.Subjects) { <option value="@o.Value">@o.Label</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="l-g">Группа</label><div class="input-field">
+                <select id="l-g" name="groupId" class="plain-select">@foreach (var o in Model.Groups) { <option value="@o.Value">@o.Label</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="l-sem">Семестр</label><div class="input-field">
+                <select id="l-sem" name="semester" class="plain-select"><option value="1">1</option><option value="2">2</option></select></div></div>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Назначить</button>
+        </div>
+    </form>
+</dialog>

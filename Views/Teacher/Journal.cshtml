@@ -1,0 +1,103 @@
+@model JournalViewModel
+@{
+    ViewData["Title"] = "Журнал";
+    ViewData["Nav"] = "journal";
+    Layout = "_AppLayout";
+    var statuses = new[] { ("Present", "Был"), ("Absent", "Н"), ("ExcusedAbsent", "Уваж."), ("Late", "Опоздал") };
+}
+
+<div class="page-title">
+    <h1>Журнал</h1>
+    <p>@(Model.LessonId == 0 ? "Выберите занятие" : Model.Subtitle)</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Saved))
+{
+    <div class="alert alert-success"><i class="ph ph-check-circle"></i><div>@Model.Saved</div></div>
+}
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-notebook"></i>Отметки и оценки</div>
+        <div class="filters">
+            <form method="get" class="filters">
+                <label class="select-btn">
+                    <i class="ph ph-calendar-blank"></i>
+                    <span>@(Model.Lessons.FirstOrDefault(o => o.Value == Model.LessonId.ToString())?.Label ?? "Занятие")</span>
+                    <i class="ph ph-caret-down"></i>
+                    <select name="lessonId" onchange="this.form.submit()" aria-label="Занятие">
+                        @foreach (var o in Model.Lessons)
+                        {
+                            <option value="@o.Value" selected="@(o.Value == Model.LessonId.ToString())">@o.Label</option>
+                        }
+                    </select>
+                </label>
+            </form>
+            @if (Model.Rows.Count > 0)
+            {
+                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="confirm-save">Сохранить</button>
+            }
+        </div>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <form id="journal-form" method="post" asp-action="Journal">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="LessonId" value="@Model.LessonId" />
+                <table class="table">
+                    <thead>
+                        <tr><th>Студент</th><th>Посещаемость</th><th>Оценка</th><th>Комментарий</th></tr>
+                    </thead>
+                    <tbody>
+                    @for (var i = 0; i < Model.Rows.Count; i++)
+                    {
+                        var r = Model.Rows[i];
+                        <tr>
+                            <td>
+                                <input type="hidden" name="Rows[@i].StudentId" value="@r.StudentId" />
+                                @r.Name
+                            </td>
+                            <td>
+                                <select class="cell-select" name="Rows[@i].Status" aria-label="Отметка">
+                                    @foreach (var (key, label) in statuses)
+                                    {
+                                        <option value="@key" selected="@(r.Status == key)">@label</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <select class="cell-select" name="Rows[@i].Grade" aria-label="Оценка">
+                                    <option value="">—</option>
+                                    @foreach (var g in new[] { 5, 4, 3, 2 })
+                                    {
+                                        <option value="@g" selected="@(r.Grade == g)">@g</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input class="cell-input" name="Rows[@i].Comment" value="@r.Comment" maxlength="200" placeholder="Комментарий" /></td>
+                        </tr>
+                    }
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="4" class="empty">Нет занятий для отметки</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </form>
+        </div>
+    </div>
+</section>
+
+<dialog id="confirm-save" class="dialog">
+    <div class="dialog-body">
+        <div class="status-icon info"><i class="ph ph-floppy-disk"></i></div>
+        <div class="card-heading">
+            <h1>Сохранить журнал?</h1>
+            <p>Отметки посещаемости и оценки по этому занятию будут обновлены. Студенты увидят их в своих кабинетах.</p>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" form="journal-form" class="btn btn-primary">Сохранить</button>
+        </div>
+    </div>
+</dialog>

@@ -2,22 +2,26 @@
 @using StudentJournal.Services
 @inject UserManager<ApplicationUser> UserManager
 @inject AnalyticsService Analytics
+@inject CuratorService CuratorInfo
 @{
     // Общий каркас для всех ролей: сайдбар (Figma: Components → Sidebar) + верхняя панель
     var user = await UserManager.GetUserAsync(User);
     var initials = user is null ? "" : $"{user.LastName.FirstOrDefault()}{user.FirstName.FirstOrDefault()}";
     var isAdmin = User.IsInRole(Roles.Admin);
     var isStudent = User.IsInRole(Roles.Student);
+    var isCurator = User.IsInRole(Roles.Curator);
+    var isTeacher = User.IsInRole(Roles.Teacher);
     var roleName = isAdmin ? "Администратор"
         : User.IsInRole(Roles.Curator) ? "Преподаватель · Куратор"
         : User.IsInRole(Roles.Teacher) ? "Преподаватель"
         : isStudent ? "Студент" : "";
-    var riskCount = isAdmin ? await Analytics.GetRiskCountAsync() : 0;
+    var riskCount = isAdmin ? await Analytics.GetRiskCountAsync()
+        : (isCurator && user is not null ? await CuratorInfo.GetRiskCountAsync(user.Id) : 0);
 
     var active = ViewData["Nav"] as string ?? "";
     var groups = ViewData["SidebarGroups"] as List<GroupOption>; // переключатель группы — только если страница его передала
     var groupId = ViewData["SidebarGroupId"] as int?;
-    var homeController = isAdmin ? "AdminDashboard" : isStudent ? "StudentHome" : "Home";
+    var homeController = isAdmin ? "AdminDashboard" : isStudent ? "StudentHome" : isTeacher ? "Teacher" : "Home";
 
     string Item(string key) => key == active ? "nav-item active" : "nav-item";
 }
@@ -73,18 +77,18 @@
                 <div class="nav-section">
                     <div class="nav-label"><span>Учебный процесс</span></div>
                     <div class="nav-items">
-                        <a class="@Item("groups")" href="#" data-tooltip="Группы и студенты" data-tooltip-pos="right"><i class="ph ph-graduation-cap"></i><span class="nav-text">Группы и студенты</span></a>
-                        <a class="@Item("teachers")" href="#" data-tooltip="Преподаватели" data-tooltip-pos="right"><i class="ph ph-chalkboard-simple"></i><span class="nav-text">Преподаватели</span></a>
-                        <a class="@Item("subjects")" href="#" data-tooltip="Дисциплины" data-tooltip-pos="right"><i class="ph ph-book-open"></i><span class="nav-text">Дисциплины</span></a>
-                        <a class="@Item("load")" href="#" data-tooltip="Нагрузка" data-tooltip-pos="right"><i class="ph ph-bag-simple"></i><span class="nav-text">Нагрузка</span></a>
-                        <a class="@Item("schedule")" href="#" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
+                        <a class="@Item("groups")" asp-controller="AdminPages" asp-action="Groups" data-tooltip="Группы и студенты" data-tooltip-pos="right"><i class="ph ph-graduation-cap"></i><span class="nav-text">Группы и студенты</span></a>
+                        <a class="@Item("teachers")" asp-controller="AdminPages" asp-action="Teachers" data-tooltip="Преподаватели" data-tooltip-pos="right"><i class="ph ph-chalkboard-simple"></i><span class="nav-text">Преподаватели</span></a>
+                        <a class="@Item("subjects")" asp-controller="AdminPages" asp-action="Subjects" data-tooltip="Дисциплины" data-tooltip-pos="right"><i class="ph ph-book-open"></i><span class="nav-text">Дисциплины</span></a>
+                        <a class="@Item("load")" asp-controller="AdminPages" asp-action="Load" data-tooltip="Нагрузка" data-tooltip-pos="right"><i class="ph ph-bag-simple"></i><span class="nav-text">Нагрузка</span></a>
+                        <a class="@Item("schedule")" asp-controller="AdminPages" asp-action="Schedule" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
                     </div>
                 </div>
                 <div class="nav-section">
                     <div class="nav-label"><span>Аналитика</span></div>
                     <div class="nav-items">
-                        <a class="@Item("reports")" href="#" data-tooltip="Отчёты" data-tooltip-pos="right"><i class="ph ph-chart-bar"></i><span class="nav-text">Отчёты</span></a>
-                        <a class="@Item("risk")" href="#" data-tooltip="Зона риска" data-tooltip-pos="right"><i class="ph ph-warning"></i><span class="nav-text">Зона риска</span>
+                        <a class="@Item("reports")" asp-controller="AdminPages" asp-action="Reports" data-tooltip="Отчёты" data-tooltip-pos="right"><i class="ph ph-chart-bar"></i><span class="nav-text">Отчёты</span></a>
+                        <a class="@Item("risk")" asp-controller="AdminPages" asp-action="Risk" data-tooltip="Зона риска" data-tooltip-pos="right"><i class="ph ph-warning"></i><span class="nav-text">Зона риска</span>
                             @if (riskCount > 0) { <span class="nav-count">@riskCount</span> }
                         </a>
                     </div>
@@ -92,8 +96,8 @@
                 <div class="nav-section">
                     <div class="nav-label"><span>Система</span></div>
                     <div class="nav-items">
-                        <a class="@Item("users")" href="#" data-tooltip="Пользователи и роли" data-tooltip-pos="right"><i class="ph ph-users"></i><span class="nav-text">Пользователи и роли</span></a>
-                        <a class="@Item("thresholds")" href="#" data-tooltip="Пороги зоны риска" data-tooltip-pos="right"><i class="ph ph-sliders-horizontal"></i><span class="nav-text">Пороги зоны риска</span></a>
+                        <a class="@Item("users")" asp-controller="AdminPages" asp-action="Users" data-tooltip="Пользователи и роли" data-tooltip-pos="right"><i class="ph ph-users"></i><span class="nav-text">Пользователи и роли</span></a>
+                        <a class="@Item("thresholds")" asp-controller="AdminPages" asp-action="Thresholds" data-tooltip="Пороги зоны риска" data-tooltip-pos="right"><i class="ph ph-sliders-horizontal"></i><span class="nav-text">Пороги зоны риска</span></a>
                     </div>
                 </div>
             }
@@ -102,9 +106,39 @@
                 <div class="nav-section">
                     <div class="nav-label"><span>Учёба</span></div>
                     <div class="nav-items">
-                        <a class="@Item("grades")" href="#" data-tooltip="Мои оценки" data-tooltip-pos="right"><i class="ph ph-star"></i><span class="nav-text">Мои оценки</span></a>
-                        <a class="@Item("attendance")" href="#" data-tooltip="Посещаемость" data-tooltip-pos="right"><i class="ph ph-check-square"></i><span class="nav-text">Посещаемость</span></a>
-                        <a class="@Item("schedule")" href="#" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
+                        <a class="@Item("grades")" asp-controller="StudentPages" asp-action="Grades" data-tooltip="Мои оценки" data-tooltip-pos="right"><i class="ph ph-star"></i><span class="nav-text">Мои оценки</span></a>
+                        <a class="@Item("attendance")" asp-controller="StudentPages" asp-action="Attendance" data-tooltip="Посещаемость" data-tooltip-pos="right"><i class="ph ph-check-square"></i><span class="nav-text">Посещаемость</span></a>
+                        <a class="@Item("schedule")" asp-controller="StudentPages" asp-action="Schedule" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
+                    </div>
+                </div>
+            }
+            else if (isTeacher)
+            {
+                <div class="nav-section">
+                    <div class="nav-label"><span>Работа с группой</span></div>
+                    <div class="nav-items">
+                        <a class="@Item("journal")" asp-controller="Teacher" asp-action="Journal" data-tooltip="Журнал" data-tooltip-pos="right"><i class="ph ph-notebook"></i><span class="nav-text">Журнал</span></a>
+                        <a class="@Item("statement")" asp-controller="Teacher" asp-action="Statement" data-tooltip="Ведомость" data-tooltip-pos="right"><i class="ph ph-clipboard-text"></i><span class="nav-text">Ведомость</span></a>
+                        <a class="@Item("schedule")" asp-controller="Teacher" asp-action="Schedule" data-tooltip="Расписание" data-tooltip-pos="right"><i class="ph ph-calendar-blank"></i><span class="nav-text">Расписание</span></a>
+                    </div>
+                </div>
+                if (isCurator)
+                {
+                    <div class="nav-section">
+                        <div class="nav-label"><span>Кураторство</span></div>
+                        <div class="nav-items">
+                            <a class="@Item("mygroup")" asp-controller="Curator" asp-action="Group" data-tooltip="Моя группа" data-tooltip-pos="right"><i class="ph ph-users"></i><span class="nav-text">Моя группа</span></a>
+                            <a class="@Item("risk")" asp-controller="Curator" asp-action="Risk" data-tooltip="Зона риска" data-tooltip-pos="right"><i class="ph ph-warning"></i><span class="nav-text">Зона риска</span>
+                                @if (riskCount > 0) { <span class="nav-count">@riskCount</span> }
+                            </a>
+                            <a class="@Item("absences")" asp-controller="Curator" asp-action="Absences" data-tooltip="Пропуски" data-tooltip-pos="right"><i class="ph ph-calendar-x"></i><span class="nav-text">Пропуски</span></a>
+                        </div>
+                    </div>
+                }
+                <div class="nav-section">
+                    <div class="nav-label"><span>Аналитика</span></div>
+                    <div class="nav-items">
+                        <a class="@Item("reports")" asp-controller="Teacher" asp-action="Reports" data-tooltip="Отчёты" data-tooltip-pos="right"><i class="ph ph-chart-bar"></i><span class="nav-text">Отчёты</span></a>
                     </div>
                 </div>
             }
@@ -124,6 +158,10 @@
                     <span class="user-name">@user?.FullName</span>
                     <span class="user-role">@user?.Email</span>
                 </div>
+                @if (isStudent)
+                {
+                    <a class="menu-item" asp-controller="StudentPages" asp-action="Profile"><i class="ph ph-user"></i>Профиль</a>
+                }
                 <form asp-controller="Account" asp-action="Logout" method="post">
                     <button type="submit" class="menu-item"><i class="ph ph-sign-out"></i>Выйти</button>
                 </form>
@@ -146,5 +184,17 @@
 </div>
 <script src="~/js/auth.js" asp-append-version="true"></script>
 <script src="~/js/app.js" asp-append-version="true"></script>
+<script>
+    document.addEventListener('click', function (e) {
+        var open = e.target.closest('[data-dialog-open]');
+        if (open) { var d = document.getElementById(open.getAttribute('data-dialog-open')); if (d && d.showModal) d.showModal(); return; }
+        if (e.target.closest('[data-dialog-close]')) { var dl = e.target.closest('dialog'); if (dl) dl.close(); return; }
+        if (e.target.tagName === 'DIALOG') e.target.close();
+    });
+    document.addEventListener('submit', function (e) {
+        var msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) e.preventDefault();
+    });
+</script>
 </body>
 </html>
