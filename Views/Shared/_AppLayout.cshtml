@@ -47,6 +47,7 @@
         <div class="sidebar-header">
             <div class="sidebar-top">
                 <a asp-controller="@homeController" asp-action="Index" class="sidebar-logo"><img src="~/img/logo.png" alt="КЖПТК" /></a>
+                <button type="button" class="icon-btn mobile-menu-btn" data-mobile-menu aria-label="Меню" aria-expanded="false"><i class="ph ph-list"></i></button>
                 <button type="button" class="icon-btn" data-sidebar-toggle data-tooltip="Свернуть меню" data-tooltip-pos="right" aria-label="Свернуть меню"><i class="ph ph-sidebar-simple"></i></button>
             </div>
             @if (groups != null)
@@ -190,6 +191,12 @@
         if (open) { var d = document.getElementById(open.getAttribute('data-dialog-open')); if (d && d.showModal) d.showModal(); return; }
         if (e.target.closest('[data-dialog-close]')) { var dl = e.target.closest('dialog'); if (dl) dl.close(); return; }
         if (e.target.tagName === 'DIALOG') e.target.close();
+    });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-mobile-menu]');
+        if (!b) return;
+        var open = document.querySelector('.sidebar').classList.toggle('menu-open');
+        b.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     document.addEventListener('submit', function (e) {
         var msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
