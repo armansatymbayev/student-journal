@@ -20,7 +20,10 @@
                     <span class="list-title">Сводка по группам</span>
                     <span class="list-meta">Студенты, средний балл, посещаемость и зона риска за текущий месяц</span>
                 </div>
-                <a class="btn btn-secondary btn-sm" asp-action="GroupsReport"><i class="ph ph-download-simple"></i>Скачать CSV</a>
+                <div class="filters">
+                    <a class="btn btn-secondary btn-sm" asp-action="GroupsReport"><i class="ph ph-download-simple"></i>Скачать CSV</a>
+                    <a class="btn btn-secondary btn-sm" asp-action="GroupsPrint"><i class="ph ph-file-pdf"></i>PDF</a>
+                </div>
             </div>
         </div>
     </div>

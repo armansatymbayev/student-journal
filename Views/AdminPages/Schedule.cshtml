@@ -1,4 +1,5 @@
 @model StudentScheduleViewModel
+@using StudentJournal.Services
 @{
     ViewData["Title"] = "Расписание";
     ViewData["Nav"] = "schedule";
@@ -24,3 +25,67 @@
 </form>
 
 <partial name="_ScheduleBlock" model="Model" />
+
+@{
+    var edit = (ScheduleEditViewModel)ViewData["Edit"]!;
+}
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-head">
+        <div class="panel-title"><i class="ph ph-pencil-simple"></i>Занятия недели <span class="count-badge">@edit.Rows.Count</span></div>
+        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-lesson"><i class="ph ph-plus"></i>Добавить занятие</button>
+    </div>
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr><th>Дата</th><th>Пара</th><th>Дисциплина</th><th>Преподаватель</th><th>Тип</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in edit.Rows)
+                {
+                    <tr>
+                        <td>@r.Date</td><td class="num">@r.Pair</td><td>@r.Subject</td><td>@r.Teacher</td><td>@r.Type</td>
+                        <td class="row-actions">
+                            @if (r.CanDelete)
+                            {
+                                <form method="post" asp-action="DeleteLesson" asp-route-id="@r.Id" data-confirm="Удалить это занятие?">
+                                    <input type="hidden" name="groupId" value="@edit.GroupId" />
+                                    <input type="hidden" name="week" value="@edit.Week" />
+                                    <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (edit.Rows.Count == 0) { <tr><td colspan="6" class="empty">На этой неделе занятий нет</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<dialog id="add-lesson" class="dialog">
+    <form method="post" asp-action="CreateLesson" class="dialog-body form">
+        <input type="hidden" name="groupId" value="@edit.GroupId" />
+        <div class="card-heading"><h1>Добавить занятие</h1><p>Для выбранной группы</p></div>
+        <div class="fields">
+            <div class="input"><label class="input-label" for="s-a">Дисциплина и преподаватель</label><div class="input-field">
+                <select id="s-a" name="assignmentId" class="plain-select">@foreach (var o in edit.Assignments) { <option value="@o.Value">@o.Label</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="s-d">Дата</label><div class="input-field">
+                <input id="s-d" name="date" type="date" value="@edit.DefaultDate" required /></div></div>
+            <div class="input"><label class="input-label" for="s-p">Пара</label><div class="input-field">
+                <select id="s-p" name="pair" class="plain-select">@for (var p = 1; p <= 6; p++) { <option value="@p">@p</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="s-type">Тип занятия</label><div class="input-field">
+                <select id="s-type" name="type" class="plain-select">@foreach (var t in Enum.GetValues<LessonType>()) { <option value="@t">@StudentDashboardService.LessonTypeName(t)</option> }</select></div></div>
+            <div class="input"><label class="input-label" for="s-topic">Тема (необязательно)</label><div class="input-field">
+                <input id="s-topic" name="topic" maxlength="200" /></div></div>
+            <div class="input"><label class="input-label" for="s-w">Повторять недель подряд</label><div class="input-field">
+                <input id="s-w" name="weeks" type="number" min="1" max="18" value="1" /></div></div>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary" disabled="@(edit.Assignments.Count == 0)">Добавить</button>
+        </div>
+    </form>
+</dialog>

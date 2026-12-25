@@ -24,3 +24,16 @@
     document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
 })();
+
+// Формы пользователя: показываем только поля выбранной роли
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-role-form]').forEach(form => {
+        const role = form.querySelector('[name="Role"]');
+        const sync = () => form.querySelectorAll('[data-role-only]').forEach(el => { el.hidden = el.dataset.roleOnly !== role.value; });
+        role.addEventListener('change', sync);
+        sync();
+    });
+});
+
+// «Сохранить в PDF» — печатное окно браузера
+document.addEventListener('click', e => { if (e.target.closest('[data-print]')) window.print(); });

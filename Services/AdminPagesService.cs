@@ -1,4 +1,4 @@
-using System.Text;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using StudentJournal.Data;
 using StudentJournal.Models;
@@ -66,6 +66,7 @@ public class AdminPagesService
         if (course is < 1 or > 4) return "Курс должен быть от 1 до 4";
         if (await _db.Groups.AnyAsync(g => g.Name == name)) return "Группа с таким названием уже есть";
         _db.Groups.Add(new Group { Name = name, Specialty = specialty, Course = course, CuratorId = curatorId });
+        if (curatorId.HasValue) await AddCuratorRoleAsync(curatorId.Value);
         await _db.SaveChangesAsync();
         return null;
     }
@@ -77,8 +78,33 @@ public class AdminPagesService
         if (group.Students.Count > 0) return "В группе есть студенты — сначала переведите или удалите их";
         if (await _db.TeachingAssignments.AnyAsync(a => a.GroupId == id)) return "За группой закреплена нагрузка — удалите её сначала";
         _db.Groups.Remove(group);
+        if (group.CuratorId is { } curator && !await _db.Groups.AnyAsync(g => g.CuratorId == curator && g.Id != id))
+            await RemoveCuratorRoleAsync(curator);
         await _db.SaveChangesAsync();
         return null;
+    }
+
+    // Роль «Куратор» следует за назначением в группу
+    private async Task<IdentityUserRole<string>?> CuratorRoleOfAsync(int teacherId)
+    {
+        var userId = await _db.Teachers.Where(t => t.Id == teacherId).Select(t => t.UserId).FirstOrDefaultAsync();
+        var roleId = await _db.Roles.Where(r => r.Name == Roles.Curator).Select(r => r.Id).FirstOrDefaultAsync();
+        return userId is null || roleId is null ? null : new IdentityUserRole<string> { UserId = userId, RoleId = roleId };
+    }
+
+    private async Task AddCuratorRoleAsync(int teacherId)
+    {
+        var role = await CuratorRoleOfAsync(teacherId);
+        if (role is not null && !await _db.UserRoles.AnyAsync(r => r.UserId == role.UserId && r.RoleId == role.RoleId))
+            _db.UserRoles.Add(role);
+    }
+
+    private async Task RemoveCuratorRoleAsync(int teacherId)
+    {
+        var role = await CuratorRoleOfAsync(teacherId);
+        if (role is null) return;
+        var existing = await _db.UserRoles.FirstOrDefaultAsync(r => r.UserId == role.UserId && r.RoleId == role.RoleId);
+        if (existing is not null) _db.UserRoles.Remove(existing);
     }
 
     public async Task<AdminGroupViewModel?> GetGroupAsync(int id)
@@ -233,28 +259,27 @@ public class AdminPagesService
 
     // ----------------------------------------------------------------- Отчёты
 
-    public async Task<byte[]> BuildGroupsReportAsync()
+    public async Task<ReportTable> BuildGroupsReportAsync()
     {
         var (from, to) = CuratorService.CurrentMonth();
         var groups = await _db.Groups.AsNoTracking().OrderBy(g => g.Name).Select(g => new { g.Id, g.Name, g.Specialty }).ToListAsync();
         var rows = await _analytics.GetStudentRowsAsync(null, from, to);
-        var sb = new StringBuilder();
-        string Esc(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
-        sb.AppendLine(string.Join(';', new[] { "Группа", "Специальность", "Студентов", "Ср. балл", "Посещаемость, %", "В зоне риска" }.Select(Esc)));
+        var table = new ReportTable("Сводка по группам", $"{from:dd.MM.yyyy} — {to:dd.MM.yyyy}", "groups-summary.csv",
+            new[] { "Группа", "Специальность", "Студентов", "Ср. балл", "Посещаемость, %", "В зоне риска" }, new List<string[]>());
         foreach (var g in groups)
         {
             var r = rows.Where(x => x.GroupId == g.Id).ToList();
             var avgs = r.Where(x => x.Average.HasValue).Select(x => x.Average!.Value).ToList();
             var atts = r.Where(x => x.AttendancePercent.HasValue).Select(x => x.AttendancePercent!.Value).ToList();
-            sb.AppendLine(string.Join(';', new[]
+            table.Rows.Add(new[]
             {
                 g.Name, g.Specialty, r.Count.ToString(),
                 avgs.Count == 0 ? "" : Math.Round(avgs.Average(), 2).ToString("0.00"),
                 atts.Count == 0 ? "" : Math.Round(atts.Average(), 1).ToString("0.0"),
                 r.Count(x => x.AtRisk).ToString()
-            }.Select(Esc)));
+            });
         }
-        return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return table;
     }
 
     // -------------------------------------------------- Пользователи и пороги

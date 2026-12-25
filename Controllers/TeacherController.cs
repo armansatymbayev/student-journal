@@ -78,6 +78,13 @@ public class TeacherController : Controller
     {
         var file = await _service.BuildReportAsync(UserId, type, assignmentId);
         if (file is null) return NotFound();
-        return File(file.Value.Content, "text/csv; charset=utf-8", file.Value.FileName);
+        return File(file.ToCsv(), "text/csv; charset=utf-8", file.FileName);
+    }
+
+    [HttpGet("reports/print")]
+    public async Task<IActionResult> Print(string type, int assignmentId)
+    {
+        var table = await _service.BuildReportAsync(UserId, type, assignmentId);
+        return table is null ? NotFound() : View("ReportPrint", table);
     }
 }

@@ -1,0 +1,44 @@
+@model UserInput
+@{
+    ViewData["Title"] = "Изменить пользователя";
+    ViewData["Nav"] = "users";
+    Layout = "_AppLayout";
+    var groups = (List<SelectOption>)ViewData["Groups"]!;
+    var V = Model;
+}
+
+<a class="back-link" asp-action="Users"><i class="ph ph-arrow-left"></i>Все пользователи</a>
+
+<div class="page-title">
+    <h1>@Model.LastName @Model.FirstName</h1>
+    <p>Изменение учётной записи</p>
+</div>
+
+<partial name="_Flash" />
+
+<section class="block">
+    <div class="block-body">
+        <div class="block-inner">
+            <form method="post" asp-action="EditUser" asp-route-id="@Model.Id" class="form" data-role-form>
+                <input type="hidden" name="Role" value="@Model.Role" />
+                <div class="fields">
+            <div class="input"><label class="input-label" for="u-last">Фамилия</label><div class="input-field">
+                <input id="u-last" name="LastName" value="@V?.LastName" required maxlength="100" /></div></div>
+            <div class="input"><label class="input-label" for="u-first">Имя</label><div class="input-field">
+                <input id="u-first" name="FirstName" value="@V?.FirstName" required maxlength="100" /></div></div>
+            <div class="input"><label class="input-label" for="u-middle">Отчество</label><div class="input-field">
+                <input id="u-middle" name="MiddleName" value="@V?.MiddleName" maxlength="100" /></div></div>
+            <div class="input"><label class="input-label" for="u-email">Почта</label><div class="input-field">
+                <input id="u-email" name="Email" type="email" value="@V?.Email" required maxlength="200" /></div></div>
+            <div class="input" data-role-only="Student"><label class="input-label" for="u-group">Группа</label><div class="input-field">
+                <select id="u-group" name="GroupId" class="plain-select">@foreach (var o in groups) { <option value="@o.Value" selected="@(o.Value == V?.GroupId?.ToString())">@o.Label</option> }</select></div></div>
+            <div class="input" data-role-only="Student"><label class="input-label" for="u-book">Номер зачётной книжки</label><div class="input-field">
+                <input id="u-book" name="RecordBookNumber" value="@V?.RecordBookNumber" maxlength="30" /></div></div>
+            <div class="input" data-role-only="Teacher"><label class="input-label" for="u-pos">Должность</label><div class="input-field">
+                <input id="u-pos" name="Position" value="@V?.Position" maxlength="100" /></div></div>
+                </div>
+                <div><button type="submit" class="btn btn-primary">Сохранить</button></div>
+            </form>
+        </div>
+    </div>
+</section>

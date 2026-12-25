@@ -68,6 +68,8 @@ builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<TeacherService>();
 builder.Services.AddScoped<CuratorService>();
 builder.Services.AddScoped<AdminPagesService>();
+builder.Services.AddScoped<UserAdminService>();
+builder.Services.AddScoped<ScheduleEditService>();
 
 builder.Services.AddControllersWithViews();
 

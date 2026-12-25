@@ -1,0 +1,32 @@
+@model ReportTable
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Nav"] = "reports";
+    Layout = "_AppLayout";
+}
+
+<div class="page-title">
+    <h1>@Model.Title</h1>
+    <p>@Model.Subtitle · сформировано @DateTime.Today.ToString("dd.MM.yyyy")</p>
+</div>
+
+<div class="filters">
+    <button type="button" class="btn btn-primary btn-sm" data-print><i class="ph ph-file-pdf"></i>Сохранить в PDF</button>
+</div>
+
+<section class="block">
+    <div class="block-body">
+        <div class="table-wrap table-scroll">
+            <table class="table">
+                <thead><tr>@foreach (var h in Model.Headers) { <th>@h</th> }</tr></thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>@foreach (var cell in row) { <td>@cell</td> }</tr>
+                }
+                @if (Model.Rows.Count == 0) { <tr><td colspan="@Model.Headers.Length" class="empty">Нет данных</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using StudentJournal.Data;
 using StudentJournal.Models;
@@ -298,7 +297,7 @@ public class TeacherService
     }
 
     /// <summary>CSV с разделителем «;» и BOM, чтобы Excel открыл русский текст правильно.</summary>
-    public async Task<(string FileName, byte[] Content)?> BuildReportAsync(string userId, string type, int assignmentId)
+    public async Task<ReportTable?> BuildReportAsync(string userId, string type, int assignmentId)
     {
         var tid = await TeacherIdAsync(userId);
         if (tid is null) return null;
@@ -307,9 +306,10 @@ public class TeacherService
             .Select(x => new { x.Id, x.GroupId, Group = x.Group.Name, Subject = x.Subject.Name }).FirstOrDefaultAsync();
         if (a is null) return null;
 
-        var sb = new StringBuilder();
-        string Esc(string? s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
-        void Line(params string?[] cells) => sb.AppendLine(string.Join(';', cells.Select(Esc)));
+        var headers = Array.Empty<string>();
+        var rows = new List<string[]>();
+        void Line(params string?[] cells) => rows.Add(cells.Select(c => c ?? "").ToArray());
+        string title;
 
         var students = await _db.Students.AsNoTracking().Where(s => s.GroupId == a.GroupId)
             .OrderBy(s => s.User.LastName).ThenBy(s => s.User.FirstName)
@@ -317,7 +317,8 @@ public class TeacherService
 
         if (type == "journal")
         {
-            Line("Дата", "Пара", "Тип", "Тема", "Студент", "Отметка", "Оценка");
+            title = "Журнал занятий";
+            headers = new[] { "Дата", "Пара", "Тип", "Тема", "Студент", "Отметка", "Оценка" };
             var lessons = await _db.Lessons.AsNoTracking().Where(l => l.TeachingAssignmentId == a.Id)
                 .OrderBy(l => l.Date).ThenBy(l => l.PairNumber)
                 .Select(l => new
@@ -337,7 +338,8 @@ public class TeacherService
         }
         else if (type == "attendance")
         {
-            Line("Студент", "Всего пар", "Был", "Н", "Уваж.", "Опоздал", "Посещаемость, %");
+            title = "Посещаемость";
+            headers = new[] { "Студент", "Всего пар", "Был", "Н", "Уваж.", "Опоздал", "Посещаемость, %" };
             var att = await _db.Attendances.AsNoTracking().Where(x => x.Lesson.TeachingAssignmentId == a.Id)
                 .Select(x => new { x.StudentId, x.Status }).ToListAsync();
             foreach (var s in students)
@@ -354,7 +356,8 @@ public class TeacherService
         }
         else
         {
-            Line("Студент", "Оценки", "Средний балл");
+            title = "Ведомость успеваемости";
+            headers = new[] { "Студент", "Оценки", "Средний балл" };
             var grades = await _db.Grades.AsNoTracking().Where(g => g.Lesson.TeachingAssignmentId == a.Id)
                 .OrderBy(g => g.Lesson.Date).Select(g => new { g.StudentId, g.Value }).ToListAsync();
             foreach (var s in students)
@@ -364,8 +367,7 @@ public class TeacherService
             }
         }
 
-        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-        return ($"{type}-{a.Group}.csv", bytes);
+        return new ReportTable(title, $"{a.Group} · {a.Subject}", $"{type}-{a.Group}.csv", headers, rows);
     }
 
     private static string MarkName(AttendanceStatus s) => s switch
