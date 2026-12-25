@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text;
-using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -203,10 +202,10 @@ public class AccountController : Controller
         var encoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
         var link = Url.Action(nameof(ResetPassword), "Account",
             new { email = user.Email, token = encoded }, Request.Scheme)!;
-        var safe = HtmlEncoder.Default.Encode(link);
+        var logo = $"{Request.Scheme}://{Request.Host}{Url.Content("~/img/logo-mark.png")}";
 
         await _emailSender.SendAsync(user.Email!, "Восстановление пароля",
-            $"Чтобы задать новый пароль, перейдите по ссылке: <a href=\"{safe}\">{safe}</a>. Ссылка действует 24 часа.");
+            EmailTemplates.PasswordReset(user.FirstName, link, logo));
     }
 
     [HttpGet, AllowAnonymous]
