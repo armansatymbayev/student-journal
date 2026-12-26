@@ -194,11 +194,11 @@
                             <td>
                                 @if (r.AtRisk > 0)
                                 {
-                                    <span class="badge badge-danger">@r.AtRisk @Plural(r.AtRisk)</span>
+                                    <span class="badge @(r.AtRisk > 3 ? "badge-danger" : "badge-warning")">@r.AtRisk @Plural(r.AtRisk)</span>
                                 }
                                 else
                                 {
-                                    <span class="badge badge-neutral">Нет</span>
+                                    <span class="badge badge-success">Нет риска</span>
                                 }
                             </td>
                         </tr>

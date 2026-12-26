@@ -323,7 +323,6 @@
         });
         dialog.addEventListener('close', () => dialog.remove());
         dialog.showModal();
-        cancel.focus();
     });
 
     // ---------- выбор файла ----------
@@ -356,4 +355,18 @@
         });
         if (input.form) input.form.addEventListener('reset', () => setTimeout(sync));
     });
+})();
+
+// При открытии окна фокус остаётся на самом окне, чтобы у кнопки не появлялась обводка.
+// Клавишей Tab по-прежнему можно перейти к кнопкам.
+(() => {
+    const show = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+        show.call(this);
+        const active = document.activeElement;
+        if (active && active.tagName === 'BUTTON' && this.contains(active)) {
+            this.tabIndex = -1;
+            this.focus();
+        }
+    };
 })();
