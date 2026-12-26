@@ -1050,3 +1050,23 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 }
 .field select:disabled { background-color: var(--bg-disabled); color: var(--text-disabled); cursor: default; }
 .field select.is-open { border-color: var(--border-focus); box-shadow: var(--ring-focus); }
+
+/* Таблицы — как в макете: двойная рамка с зазором 1px, она даёт мягкую «тень» по краю */
+.tcard:not(.schedule-wrap), .table-wrap { padding: 1px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-subtle); }
+.tcard:not(.schedule-wrap) > .tbl, .table-wrap > .table {
+    border-collapse: separate; border-spacing: 0; background: var(--bg-surface);
+    border-radius: calc(var(--radius-lg) - 2px); outline: 1px solid var(--border-subtle);
+}
+.tcard:not(.schedule-wrap) > .tbl tr:first-child > :first-child, .table-wrap > .table tr:first-child > :first-child { border-top-left-radius: calc(var(--radius-lg) - 2px); }
+.tcard:not(.schedule-wrap) > .tbl tr:first-child > :last-child, .table-wrap > .table tr:first-child > :last-child { border-top-right-radius: calc(var(--radius-lg) - 2px); }
+.tcard:not(.schedule-wrap) > .tbl tbody tr:last-child > :first-child, .table-wrap > .table tbody tr:last-child > :first-child { border-bottom-left-radius: calc(var(--radius-lg) - 2px); }
+.tcard:not(.schedule-wrap) > .tbl tbody tr:last-child > :last-child, .table-wrap > .table tbody tr:last-child > :last-child { border-bottom-right-radius: calc(var(--radius-lg) - 2px); }
+
+/* на телефоне строки — отдельные карточки, общей рамки нет */
+@media (max-width: 600px) {
+    .page-body .tcard:not(.schedule-wrap), .groups .table-wrap { padding: 0; border: 0; background: none; }
+    .page-body .tcard:not(.schedule-wrap) > .tbl, .groups .table-wrap > .table { background: none; outline: 0; border-radius: 0; }
+}
+@media (min-width: 601px) {
+    .tbl tbody tr + tr td { border-top: 1px solid var(--border-default); }
+}
