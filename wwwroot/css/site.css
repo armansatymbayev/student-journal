@@ -673,6 +673,16 @@ a:hover { text-decoration: underline; }
 
 /* Планшет и телефон */
 .mobile-menu-btn { display: none; }
+/* Бургер → крестик (Figma: Components → BurgerButton) */
+.burger { position: relative; display: block; width: 32px; height: 32px; }
+.burger span { position: absolute; left: 8.5px; top: 15px; width: 15px; height: 2px; transform: scaleY(.625); border-radius: 1px; background: currentColor; transition: transform .25s ease-in-out, opacity .25s ease-in-out, width .25s ease-in-out, left .25s ease-in-out; }
+.burger span:nth-child(1) { transform: translateY(-5px) scaleY(.625); }
+.burger span:nth-child(3) { transform: translateY(5px) scaleY(.625); }
+[aria-expanded="true"] .burger span { left: 7.5px; width: 17px; }
+[aria-expanded="true"] .burger span:nth-child(1) { transform: rotate(45deg) scaleY(.625); }
+[aria-expanded="true"] .burger span:nth-child(2) { left: 13px; width: 6px; opacity: 0; }
+[aria-expanded="true"] .burger span:nth-child(3) { transform: rotate(-45deg) scaleY(.625); }
+@media (prefers-reduced-motion: reduce) { .burger span { transition: none; } }
 @media (max-width: 900px) {
     .app { flex-direction: column; }
     .sidebar, .sidebar-collapsed .sidebar { position: static; width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
