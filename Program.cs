@@ -64,6 +64,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Brevo:ApiKey"])
     builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>();
 else
     builder.Services.AddScoped<IEmailSender, ConsoleEmailSender>();
+builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<StudentDashboardService>();
 builder.Services.AddScoped<StudentPagesService>();

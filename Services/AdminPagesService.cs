@@ -314,7 +314,8 @@ public class AdminPagesService
         var risk = rows.Where(r => r.AtRisk).ToList();
         return new AdminRiskViewModel
         {
-            Problems = await _analytics.ProblemSubjectsAsync(risk.Select(r => r.Id).ToList(), start, start.AddMonths(1).AddDays(-1)),
+            Problems = await _analytics.ProblemSubjectsAsync(risk.Select(r => r.Id).ToList(),
+                AnalyticsService.RiskFrom(await _analytics.GetSettingsAsync(), start, start.AddMonths(1).AddDays(-1)), start.AddMonths(1).AddDays(-1)),
             GroupInfo = groups.ToDictionary(g => g.Id, g => (g.Specialty, g.Course)),
             TotalStudents = rows.Count,
             Settings = await _analytics.GetSettingsAsync(),
@@ -363,6 +364,7 @@ public class AdminPagesService
         s.MaxAbsencePercent = input.MaxAbsencePercent;
         s.MinAverageGrade = input.MinAverageGrade;
         s.MaxUnsatisfactoryGrades = input.MaxUnsatisfactoryGrades;
+        s.Period = input.Period;
         s.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
     }

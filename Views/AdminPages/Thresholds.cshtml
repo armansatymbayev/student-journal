@@ -27,7 +27,12 @@
             <label class="field"><span>Допустимое число неудовлетворительных оценок</span>
                 <input type="number" name="MaxUnsatisfactoryGrades" min="0" max="50" required value="@Model.MaxUnsatisfactoryGrades" />
                 <span asp-validation-for="MaxUnsatisfactoryGrades"></span></label>
-            <label class="field"><span>Период расчёта</span><select disabled><option>Текущий месяц</option></select></label>
+            <label class="field"><span>Период расчёта</span><select name="Period">
+                    @foreach (var (value, text) in new[] { (StudentJournal.Models.RiskPeriod.Month, "Текущий месяц"), (StudentJournal.Models.RiskPeriod.Semester, "Текущий семестр"), (StudentJournal.Models.RiskPeriod.Year, "Учебный год") })
+                    {
+                        <option value="@value" selected="@(Model.Period == value)">@text</option>
+                    }
+                </select></label>
         </section>
         <section class="report-card">
             <h2>Предпросмотр</h2>
@@ -41,7 +46,7 @@
 <script>
     (function () {
         var form = document.getElementById('thresholds-form'), timer;
-        var names = ['MaxAbsencePercent', 'MinAverageGrade', 'MaxUnsatisfactoryGrades'];
+        var names = ['MaxAbsencePercent', 'MinAverageGrade', 'MaxUnsatisfactoryGrades', 'Period'];
         function preview() {
             // сервер разбирает числа в русском формате
             var q = names.map(function (n) { return n + '=' + encodeURIComponent(form.elements[n].value); }).join('&');
@@ -59,6 +64,7 @@
             form.elements.MaxAbsencePercent.value = 25;
             form.elements.MinAverageGrade.value = '3.0';
             form.elements.MaxUnsatisfactoryGrades.value = 3;
+            form.elements.Period.value = 'Month';
             preview();
         });
         preview();
