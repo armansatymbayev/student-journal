@@ -11,7 +11,13 @@ public class TeacherService
 {
     private readonly AppDbContext _db;
     private readonly ScheduleService _schedule;
-    public TeacherService(AppDbContext db, ScheduleService schedule) { _db = db; _schedule = schedule; }
+    private readonly NotificationService _notifications;
+    public TeacherService(AppDbContext db, ScheduleService schedule, NotificationService notifications)
+    {
+        _db = db;
+        _schedule = schedule;
+        _notifications = notifications;
+    }
 
     public static readonly string[] StatusKeys = { "Present", "Absent", "ExcusedAbsent", "Late" };
 
@@ -174,11 +180,13 @@ public class TeacherService
         var attendances = await _db.Attendances.Where(a => a.LessonId == lesson.Id).ToListAsync();
         var gradeRows = await _db.Grades.Where(g => g.LessonId == lesson.Id).ToListAsync();
 
+        var changes = new List<JournalChange>();
         foreach (var row in input.Rows.Where(r => allowed.Contains(r.StudentId)))
         {
             if (!Enum.TryParse<AttendanceStatus>(row.Status, out var status)) status = AttendanceStatus.Present;
 
             var att = attendances.FirstOrDefault(a => a.StudentId == row.StudentId);
+            var newAbsence = status == AttendanceStatus.Absent && att?.Status != AttendanceStatus.Absent;
             if (att is null)
                 _db.Attendances.Add(new Attendance { LessonId = lesson.Id, StudentId = row.StudentId, Status = status });
             else if (att.Status != status)
@@ -189,6 +197,8 @@ public class TeacherService
 
             var grade = gradeRows.FirstOrDefault(g => g.StudentId == row.StudentId);
             var absent = status is AttendanceStatus.Absent or AttendanceStatus.ExcusedAbsent;
+            var newGrade = !absent && row.Grade is >= 2 and <= 5 && grade?.Value != row.Grade ? row.Grade : null;
+            if (newAbsence || newGrade is not null) changes.Add(new JournalChange(row.StudentId, newGrade, newAbsence));
             if (row.Grade is >= 2 and <= 5 && !absent)
             {
                 var comment = string.IsNullOrWhiteSpace(row.Comment) ? null : row.Comment.Trim();
@@ -207,6 +217,7 @@ public class TeacherService
             }
         }
         await _db.SaveChangesAsync();
+        _notifications.JournalSaved(lesson.Id, changes);
         return true;
     }
 

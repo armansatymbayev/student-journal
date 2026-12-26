@@ -20,6 +20,17 @@ public class AnalyticsService
     public static DateOnly AcademicYearStart(DateOnly today) =>
         new(today.Month >= 9 ? today.Year : today.Year - 1, 9, 1);
 
+    /// <summary>
+    /// Начало периода, за который определяется зона риска. Период заканчивается датой <paramref name="to"/>:
+    /// месяц — как выбран на странице, семестр — с 1 сентября или 1 января, учебный год — с 1 сентября.
+    /// </summary>
+    public static DateOnly RiskFrom(RiskSettings r, DateOnly from, DateOnly to) => r.Period switch
+    {
+        RiskPeriod.Semester => new DateOnly(to.Year, to.Month >= 9 ? 9 : 1, 1),
+        RiskPeriod.Year => AcademicYearStart(to),
+        _ => from
+    };
+
     private record AttRow(int StudentId, DateOnly Date, AttendanceStatus Status);
     private record GradeRow(int StudentId, DateOnly Date, int Value);
 
@@ -66,7 +77,8 @@ public class AnalyticsService
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var month = new DateOnly(today.Year, today.Month, 1);
-        var stats = await LoadStatsAsync(month, month.AddMonths(1).AddDays(-1), null);
+        var end = month.AddMonths(1).AddDays(-1);
+        var stats = await LoadStatsAsync(RiskFrom(settings, month, end), end, null);
         return stats.Where(s => IsAtRisk(s.Value, settings)).Select(s => s.Key).ToHashSet();
     }
 
@@ -76,7 +88,8 @@ public class AnalyticsService
         var today = DateOnly.FromDateTime(DateTime.Today);
         var month = new DateOnly(today.Year, today.Month, 1);
         var settings = await _db.RiskSettings.AsNoTracking().FirstAsync();
-        var stats = await LoadStatsAsync(month, month.AddMonths(1).AddDays(-1), null);
+        var end = month.AddMonths(1).AddDays(-1);
+        var stats = await LoadStatsAsync(RiskFrom(settings, month, end), end, null);
         return stats.Values.Count(s => IsAtRisk(s, settings));
     }
 
@@ -110,9 +123,10 @@ public class AnalyticsService
     }
 
     /// <summary>Студенты выбранных групп (null — все) с показателями за период и признаком зоны риска.</summary>
-    public async Task<List<RiskStudentRow>> GetStudentRowsAsync(IReadOnlyCollection<int>? groupIds, DateOnly from, DateOnly to)
+    public async Task<List<RiskStudentRow>> GetStudentRowsAsync(IReadOnlyCollection<int>? groupIds, DateOnly from, DateOnly to, bool usePeriod = true)
     {
         var settings = await _db.RiskSettings.AsNoTracking().FirstAsync();
+        if (usePeriod) from = RiskFrom(settings, from, to);
         var idList = groupIds?.ToList();
         var allGroups = idList is null;
         var students = await _db.Students.AsNoTracking()
@@ -197,7 +211,10 @@ public class AnalyticsService
 
         var scopedStats = monthStats.Where(kv => scope.Contains(kv.Key)).Select(kv => kv.Value).ToList();
         var allGrades = scopedStats.SelectMany(s => s.Grades).ToList();
-        var atRiskIds = monthStats.Where(kv => scope.Contains(kv.Key) && IsAtRisk(kv.Value, settings)).Select(kv => kv.Key).ToHashSet();
+        var riskStats = settings.Period == RiskPeriod.Month
+            ? monthStats
+            : await LoadStatsAsync(RiskFrom(settings, monthStart, monthEnd), monthEnd, null);
+        var atRiskIds = riskStats.Where(kv => scope.Contains(kv.Key) && IsAtRisk(kv.Value, settings)).Select(kv => kv.Key).ToHashSet();
 
         // Недели месяца: 1–7, 8–14, ...
         var weeks = new List<WeekPoint>();
@@ -222,7 +239,7 @@ public class AnalyticsService
                 ids.Count,
                 gr.Count == 0 ? null : Math.Round((decimal)gr.Average(), 2),
                 total == 0 ? null : Math.Round(present * 100m / total, 1),
-                monthStats.Count(kv => ids.Contains(kv.Key) && IsAtRisk(kv.Value, settings)));
+                riskStats.Count(kv => ids.Contains(kv.Key) && IsAtRisk(kv.Value, settings)));
         }).ToList();
 
         var tableRows = groupId.HasValue ? rows.Where(r => r.Id == groupId).ToList() : rows;

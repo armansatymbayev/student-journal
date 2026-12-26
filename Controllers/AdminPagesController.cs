@@ -315,7 +315,8 @@ public class AdminPagesController : Controller
         {
             MaxAbsencePercent = s.MaxAbsencePercent,
             MinAverageGrade = s.MinAverageGrade,
-            MaxUnsatisfactoryGrades = s.MaxUnsatisfactoryGrades
+            MaxUnsatisfactoryGrades = s.MaxUnsatisfactoryGrades,
+            Period = s.Period
         });
     }
 
@@ -328,7 +329,8 @@ public class AdminPagesController : Controller
         {
             MaxAbsencePercent = input.MaxAbsencePercent,
             MinAverageGrade = input.MinAverageGrade,
-            MaxUnsatisfactoryGrades = input.MaxUnsatisfactoryGrades
+            MaxUnsatisfactoryGrades = input.MaxUnsatisfactoryGrades,
+            Period = input.Period
         });
         var changed = new HashSet<int>(current);
         changed.SymmetricExceptWith(next);

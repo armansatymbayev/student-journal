@@ -167,4 +167,6 @@ public class ThresholdsInput
 
     [System.ComponentModel.DataAnnotations.Range(0, 50, ErrorMessage = "Укажите число от 0 до 50")]
     public int MaxUnsatisfactoryGrades { get; set; }
+
+    public StudentJournal.Models.RiskPeriod Period { get; set; }
 }

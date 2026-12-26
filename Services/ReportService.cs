@@ -81,7 +81,7 @@ public class ReportService
         if (type == "risk")
         {
             headers = new[] { "Студент", "Группа", "Пропуски, %", "Ср. балл", "Неуд.", "Причина" };
-            foreach (var r in (await _analytics.GetStudentRowsAsync(null, from, to)).Where(r => r.AtRisk).OrderByDescending(r => r.AbsencePercent))
+            foreach (var r in (await _analytics.GetStudentRowsAsync(null, from, to, usePeriod: false)).Where(r => r.AtRisk).OrderByDescending(r => r.AbsencePercent))
                 Line(r.FullName, r.Group, r.AbsencePercent.ToString("0.0"), Ui.Num(r.Average), r.Unsatisfactory.ToString(), r.Reason);
             subtitle = period;
         }

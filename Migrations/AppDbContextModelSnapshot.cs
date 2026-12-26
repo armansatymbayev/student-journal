@@ -416,6 +416,9 @@ namespace StudentJournal.Migrations
                         .HasPrecision(3, 2)
                         .HasColumnType("numeric(3,2)");
 
+                    b.Property<int>("Period")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -430,6 +433,7 @@ namespace StudentJournal.Migrations
                             MaxAbsencePercent = 25m,
                             MaxUnsatisfactoryGrades = 3,
                             MinAverageGrade = 3.0m,
+                            Period = 0,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });

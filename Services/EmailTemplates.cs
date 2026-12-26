@@ -43,4 +43,32 @@ public static class EmailTemplates
 </html>
 """;
     }
+
+    public static string Notice(string title, string name, string text)
+    {
+        var safeTitle = HtmlEncoder.Default.Encode(title);
+        var safeName = HtmlEncoder.Default.Encode(name);
+        var safeText = HtmlEncoder.Default.Encode(text);
+        const string font = "font-family:Inter,-apple-system,Segoe UI,Roboto,Arial,sans-serif;";
+
+        return $"""
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f5f4f5;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4f5;">
+    <tr><td align="center" style="padding:40px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border:1px solid #e8e5e8;border-radius:16px;">
+        <tr><td style="padding:32px;{font}">
+          <h1 style="margin:0 0 8px;font-size:22px;line-height:28px;font-weight:600;color:#362d35;">{safeTitle}</h1>
+          <p style="margin:0;font-size:14px;line-height:22px;color:#655563;">{safeName}, здравствуйте! {safeText}</p>
+          <p style="margin:24px 0 0;font-size:12px;line-height:18px;color:#938891;">Уведомления можно отключить в профиле.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+""";
+    }
 }
