@@ -191,7 +191,11 @@
                 </div>
                 @if (isStudent)
                 {
-                    <a class="menu-item" asp-controller="StudentPages" asp-action="Profile"><i class="ph ph-user"></i>Профиль</a>
+                    <a class="menu-item" asp-controller="StudentPages" asp-action="Profile"><i class="ph ph-user"></i>Настройки профиля</a>
+                }
+                else
+                {
+                    <a class="menu-item" asp-controller="Profile" asp-action="Index"><i class="ph ph-user"></i>Настройки профиля</a>
                 }
                 <form asp-controller="Account" asp-action="Logout" method="post">
                     <button type="submit" class="menu-item"><i class="ph ph-sign-out"></i>Выйти</button>

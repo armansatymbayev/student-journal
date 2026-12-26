@@ -84,7 +84,10 @@ var app = builder.Build();
 
 await DbSeeder.SeedAsync(app.Services);
 if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("SeedDemoData"))
+{
     await DemoDataSeeder.SeedAsync(app.Services); // демо-данные для разработки и защиты
+    await DemoDataFill.FillAsync(app.Services);
+}
 
 if (!app.Environment.IsDevelopment())
 {

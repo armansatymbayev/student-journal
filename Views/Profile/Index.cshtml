@@ -1,0 +1,52 @@
+@model StaffProfileViewModel
+@{
+    ViewData["Title"] = "Профиль";
+    ViewData["Nav"] = "profile";
+    ViewData["Flush"] = true;
+    Layout = "_AppLayout";
+}
+
+<div class="page-head">
+    <div class="page-title"><h1>Профиль</h1><p>Личные данные и пароль</p></div>
+    <div class="page-actions">
+        <button type="submit" form="profile-form" class="btn btn-primary"><i class="ph ph-check"></i>Сохранить</button>
+    </div>
+</div>
+<partial name="_Flash" />
+
+<form method="post" asp-controller="Profile" asp-action="Index" id="profile-form" class="page-body" novalidate>
+    <partial name="_FormErrors" />
+    <div class="profile-grid">
+        <div class="block">
+            <div class="block-head"><div class="panel-title"><i class="ph ph-users"></i>Личные данные</div></div>
+            <div class="block-body">
+                <div class="block-inner dialog-fields">
+                    <label class="field"><span>ФИО</span><input type="text" value="@Model.FullName" readonly /></label>
+                    <label class="field"><span>Роль</span><input type="text" value="@Model.Role" readonly /></label>
+                    <label class="field"><span>Email</span><input type="email" value="@Model.Email" readonly /></label>
+                    <label class="field"><span>Телефон</span><input type="tel" name="Phone" value="@Model.Phone" maxlength="30" placeholder="+7 700 000 00 00" autocomplete="tel" /></label>
+                </div>
+            </div>
+        </div>
+        <div class="block">
+            <div class="block-head"><div class="panel-title"><i class="ph ph-lock"></i>Смена пароля</div></div>
+            <div class="block-body">
+                <div class="block-inner dialog-fields">
+                    @foreach (var f in new[] {
+                        (Name: "CurrentPassword", Label: "Текущий пароль", Hint: "Введите текущий пароль", Auto: "current-password"),
+                        (Name: "NewPassword", Label: "Новый пароль", Hint: "Не менее 8 символов", Auto: "new-password"),
+                        (Name: "ConfirmPassword", Label: "Повторите пароль", Hint: "Повторите новый пароль", Auto: "new-password") })
+                    {
+                        <div class="field">
+                            <label for="@f.Name"><span>@f.Label</span></label>
+                            <div class="input-field">
+                                <input type="password" id="@f.Name" name="@f.Name" placeholder="@f.Hint" autocomplete="@f.Auto" />
+                                <button type="button" class="input-icon-btn" data-toggle-password aria-label="Показать пароль"><i class="ph ph-eye"></i></button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
