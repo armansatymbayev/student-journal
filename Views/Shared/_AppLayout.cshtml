@@ -1,8 +1,10 @@
+@using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Identity
 @using StudentJournal.Services
 @inject UserManager<ApplicationUser> UserManager
 @inject AnalyticsService Analytics
 @inject CuratorService CuratorInfo
+@inject StudentJournal.Data.AppDbContext Db
 @{
     // Общий каркас для всех ролей: сайдбар (Figma: Components → Sidebar) + верхняя панель
     var user = await UserManager.GetUserAsync(User);
@@ -21,6 +23,19 @@
     var active = ViewData["Nav"] as string ?? "";
     var groups = ViewData["SidebarGroups"] as List<GroupOption>; // переключатель группы — только если страница его передала
     var groupId = ViewData["SidebarGroupId"] as int?;
+    // На остальных страницах администратора и преподавателя переключатель ведёт прямо к группе
+    var quickGroups = new List<(string Url, string Name)>();
+    if (groups is null && isAdmin)
+    {
+        quickGroups = (await Db.Groups.AsNoTracking().OrderBy(g => g.Name).Select(g => new { g.Id, g.Name }).ToListAsync())
+            .Select(g => ($"/admin/groups/{g.Id}", g.Name)).ToList();
+    }
+    else if (groups is null && isTeacher && user is not null)
+    {
+        quickGroups = (await Db.TeachingAssignments.AsNoTracking().Where(a => a.Teacher.UserId == user.Id)
+                .OrderBy(a => a.Group.Name).Select(a => new { a.Id, a.Group.Name }).ToListAsync())
+            .GroupBy(a => a.Name).Select(g => ($"/teacher/statement?assignmentId={g.First().Id}", g.Key)).ToList();
+    }
     var homeController = isAdmin ? "AdminDashboard" : isStudent ? "StudentHome" : isTeacher ? "Teacher" : "Home";
 
     string Item(string key) => key == active ? "nav-item active" : "nav-item";
@@ -64,6 +79,21 @@
                         }
                     </select>
                 </form>
+            }
+            else if (quickGroups.Count > 0)
+            {
+                var chosen = ViewData["CurrentGroup"] as string ?? quickGroups[0].Name;
+                <label class="group-switcher">
+                    <span class="group-avatar"></span>
+                    <span class="group-switcher-label">@chosen</span>
+                    <i class="ph ph-caret-up-down"></i>
+                    <select onchange="if (this.value) location.href = this.value" aria-label="Группа">
+                        @foreach (var g in quickGroups)
+                        {
+                            <option value="@g.Url" selected="@(g.Name == chosen)">@g.Name</option>
+                        }
+                    </select>
+                </label>
             }
         </div>
 
@@ -171,14 +201,23 @@
     </aside>
 
     <div class="main">
-        <header class="main-topbar">
-            <span>@ViewData["Title"]</span>
-            <label class="search">
-                <i class="ph ph-magnifying-glass"></i>
-                <input type="search" placeholder="@(ViewData["SearchPlaceholder"] ?? "Поиск...")" aria-label="Поиск" />
-            </label>
-        </header>
-        <main class="content">
+        @if (ViewData["NoTopbar"] is not true)
+        {
+            <header class="main-topbar">
+                <span class="crumbs">
+                    @if (ViewData["CrumbText"] is string crumbText)
+                    {
+                        <a href="@ViewData["CrumbUrl"]">@crumbText</a><text> / </text>
+                    }
+                    @(ViewData["Heading"] ?? ViewData["Title"])
+                </span>
+                <label class="search">
+                    <i class="ph ph-magnifying-glass"></i>
+                    <input type="search" placeholder="@(ViewData["SearchPlaceholder"] ?? "Поиск...")" aria-label="Поиск" data-global-search />
+                </label>
+            </header>
+        }
+        <main class="content @(ViewData["Flush"] is true ? "content-flush" : "")">
             @RenderBody()
         </main>
     </div>

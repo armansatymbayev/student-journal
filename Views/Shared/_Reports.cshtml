@@ -1,0 +1,60 @@
+@model ReportPage
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var download = controller == "AdminPages" ? "/admin/reports/download" : "/teacher/reports/download";
+    var action = controller == "AdminPages" ? "/admin/reports" : "/teacher/reports";
+    var table = Model.Table;
+}
+<div class="page-head">
+    <div class="page-title"><h1>Отчёты</h1><p>Выберите тип отчёта и параметры</p></div>
+</div>
+<partial name="_Flash" />
+
+<form method="get" action="@action" class="page-body report-grid" id="report-form">
+    <section class="report-card">
+        <h2>Тип отчёта</h2>
+        @foreach (var t in Model.Types)
+        {
+            <label class="report-type @(t.Key == Model.Type ? "active" : "")">
+                <input type="radio" name="Type" value="@t.Key" checked="@(t.Key == Model.Type)" data-refresh />
+                <span><span class="report-type-title">@t.Title</span><span class="chip-meta">@t.Description</span></span>
+            </label>
+        }
+    </section>
+    <section class="report-card">
+        <h2>Параметры</h2>
+        <label class="field"><span>Группа</span><select name="GroupId" data-refresh>
+            @foreach (var g in Model.Groups) { <option value="@g.Value" selected="@(g.Value == Model.GroupId.ToString())">@g.Label</option> }
+        </select></label>
+        <label class="field"><span>Дисциплина</span><select name="SubjectId" data-refresh>
+            <option value="">Все дисциплины</option>
+            @foreach (var s in Model.Subjects) { <option value="@s.Value" selected="@(s.Value == Model.SubjectId?.ToString())">@s.Label</option> }
+        </select></label>
+        <div class="field"><span>Период</span><div class="dialog-row">
+            <input type="date" name="From" value="@Model.From.ToString("yyyy-MM-dd")" aria-label="С" data-refresh />
+            <input type="date" name="To" value="@Model.To.ToString("yyyy-MM-dd")" aria-label="По" data-refresh />
+        </div></div>
+        <label class="field"><span>Формат</span><select name="Format">
+            <option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV</option><option value="pdf">PDF (печать)</option>
+        </select></label>
+        <button type="submit" class="btn btn-primary" formaction="@download"><i class="ph ph-download-simple"></i>Скачать отчёт</button>
+    </section>
+    <section class="report-card report-preview">
+        <h2>Превью · в отчёте @Ui.Count(table.Rows.Count, "строка", "строки", "строк")</h2>
+        <div class="preview-box">
+            @if (table.Rows.Count == 0) { <span class="chip-meta">Нет данных за выбранный период</span> }
+            else
+            {
+                <table class="tbl preview-table">
+                    <thead><tr>@foreach (var h in table.Headers) { <th>@h</th> }</tr></thead>
+                    <tbody>@foreach (var row in table.Rows.Take(10)) { <tr>@foreach (var cell in row) { <td>@cell</td> }</tr> }</tbody>
+                </table>
+            }
+        </div>
+    </section>
+</form>
+<script>
+    document.getElementById('report-form').addEventListener('change', function (e) {
+        if (e.target.hasAttribute('data-refresh')) this.submit();
+    });
+</script>

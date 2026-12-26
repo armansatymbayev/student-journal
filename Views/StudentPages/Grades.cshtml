@@ -2,113 +2,58 @@
 @{
     ViewData["Title"] = "Мои оценки";
     ViewData["Nav"] = "grades";
-    ViewData["SearchPlaceholder"] = "Поиск дисциплины...";
+    ViewData["Flush"] = true;
+    ViewData["SearchPlaceholder"] = "Поиск по дисциплине...";
     Layout = "_AppLayout";
-
-    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
-    string Tone(int g) => g switch { 5 => "success", 4 => "primary", 3 => "warning", _ => "danger" };
+    var semester = Model.Semesters.FirstOrDefault(s => s.Value == Model.Semester)?.Label ?? "Семестр";
 }
 
-<div class="page-title">
-    <h1>Мои оценки</h1>
-    <p>@Model.Subtitle</p>
+<div class="page-head">
+    <div class="page-title"><h1>Мои оценки</h1><p>@Model.Subtitle</p></div>
+    <div class="page-actions">
+        <a class="btn btn-primary" href="/student/grades/export?semester=@Model.Semester"><i class="ph ph-plus"></i>Скачать ведомость</a>
+    </div>
 </div>
 
-<section class="stats stats-3">
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
-        <div class="stat-body">
-            <div class="stat-value">@Num(Model.AverageGrade)</div>
-            <div class="stat-caption">за семестр</div>
-        </div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-book-open"></i>Дисциплин</div>
-        <div class="stat-body">
-            <div class="stat-value">@Model.SubjectCount</div>
-            <div class="stat-caption">в этом семестре</div>
-        </div>
-    </div>
-    <div class="stat">
-        <div class="stat-head">
-            <i class="ph ph-warning-circle"></i>Неудовлетворительные
-            @if (Model.Unsatisfactory > 0) { <i class="ph ph-warning stat-warning"></i> }
-        </div>
-        <div class="stat-body">
-            <div class="stat-value">@Model.Unsatisfactory</div>
-            <div class="stat-caption">оценок «2»</div>
-        </div>
-    </div>
-</section>
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("star", "Средний балл", Ui.Num(Model.AverageGrade), "за семестр", false),
+    ("books", "Дисциплины", Model.SubjectCount.ToString(), "в этом семестре", false),
+    ("warning-circle", "Двойки", Model.Unsatisfactory.ToString(), "за семестр", Model.Unsatisfactory > 0) }' />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-list-checks"></i>Дисциплины <span class="count-badge">@Model.Rows.Count</span></div>
-        <form method="get" class="filters">
-            <input type="hidden" name="q" value="@Model.Query" />
-            <label class="select-btn">
-                <i class="ph ph-calendar-blank"></i>
-                <span>@(Model.Semesters.FirstOrDefault(o => o.Value == Model.Semester)?.Label ?? "Семестр")</span>
-                <i class="ph ph-caret-down"></i>
-                <select name="semester" onchange="this.form.submit()" aria-label="Семестр">
-                    @foreach (var o in Model.Semesters)
-                    {
-                        <option value="@o.Value" selected="@(o.Value == Model.Semester)">@o.Label</option>
-                    }
-                </select>
-            </label>
-            <label class="select-btn">
-                <i class="ph ph-funnel"></i>
-                <span>@(Model.Controls.First(o => o.Value == Model.Control).Label)</span>
-                <i class="ph ph-caret-down"></i>
-                <select name="control" onchange="this.form.submit()" aria-label="Вид контроля">
-                    @foreach (var o in Model.Controls)
-                    {
-                        <option value="@o.Value" selected="@(o.Value == Model.Control)">@o.Label</option>
-                    }
-                </select>
-            </label>
-        </form>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table table-grades">
-                <thead>
-                    <tr>
-                        <th>Дисциплина</th>
-                        <th>Преподаватель</th>
-                        <th>Оценки</th>
-                        <th>Ср. балл</th>
-                        <th>Пропуски</th>
-                        <th>Контроль</th>
-                    </tr>
-                </thead>
+<div class="page-body" data-table>
+    <div class="tbox">
+        <div class="toolbar">
+            <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по дисциплине..." /></label>
+            <div class="filters">
+                <label class="filter">@semester<i class="ph ph-caret-down"></i>
+                    <select onchange="location.href='/student/grades?semester=' + this.value" aria-label="Семестр">
+                        @foreach (var s in Model.Semesters) { <option value="@s.Value" selected="@(s.Value == Model.Semester)">@s.Label</option> }
+                    </select>
+                </label>
+                <label class="filter">Тип контроля<i class="ph ph-caret-down"></i><select data-filter="control" aria-label="Тип контроля"><option value="">Все</option></select></label>
+            </div>
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Дисциплина</th><th>Преподаватель</th><th>Оценки</th><th>Ср. балл</th><th>Пропуски</th><th>Форма контроля</th></tr></thead>
                 <tbody>
-                @foreach (var r in Model.Rows)
-                {
-                    <tr>
-                        <td><a asp-action="Subject" asp-route-subjectId="@r.SubjectId">@r.Subject</a></td>
-                        <td>@r.Teacher</td>
-                        <td>
-                            <div class="grade-chips">
-                                @foreach (var g in r.Grades)
-                                {
-                                    <span class="pill pill-@Tone(g)">@g</span>
-                                }
-                                @if (r.Grades.Count == 0) { <span class="text-disabled">—</span> }
-                            </div>
-                        </td>
-                        <td class="num">@Num(r.Average)</td>
-                        <td class="num">@(r.Absences + r.ExcusedAbsences)</td>
-                        <td><span class="pill pill-neutral">@r.Control</span></td>
-                    </tr>
-                }
-                @if (Model.Rows.Count == 0)
-                {
-                    <tr><td colspan="6" class="empty">Дисциплин не найдено</td></tr>
-                }
+                    @foreach (var r in Model.Rows)
+                    {
+                        var href = Url.Action("Subject", new { subjectId = r.SubjectId });
+                        var missed = r.Absences + r.ExcusedAbsences;
+                        <tr data-row data-href="@href" data-control="@Ui.ControlName(r.Control)">
+                            <td class="wrap"><a href="@href">@r.Subject</a></td>
+                            <td><span class="person"><span class="avatar-sm">@Ui.Initials(r.Teacher)</span>@r.Teacher</span></td>
+                            <td class="tbl-num">@(r.Grades.Count == 0 ? "—" : string.Join(" ", r.Grades.TakeLast(8)))</td>
+                            <td class="tbl-num">@Ui.Num(r.Average)</td>
+                            <td class="tbl-num">@missed@(r.ExcusedAbsences > 0 ? $" ({r.ExcusedAbsences} уваж.)" : "")</td>
+                            <td><span class="pill pill-@Ui.ControlTone(r.Control)">@Ui.ControlName(r.Control)</span></td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="6">Дисциплины не найдены</td></tr>
                 </tbody>
             </table>
         </div>
+        <partial name="_TableFoot" />
     </div>
-</section>
+</div>

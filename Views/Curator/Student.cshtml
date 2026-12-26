@@ -1,71 +1,50 @@
-@model CuratorStudentViewModel
+@model StudentJournal.Services.StudentCard
 @{
-    ViewData["Title"] = Model.FullName;
-    ViewData["Nav"] = "mygroup";
+    ViewData["Title"] = Model.Name;
+    ViewData["Nav"] = "risk";
+    ViewData["Flush"] = true;
+    ViewData["CrumbText"] = "Зона риска";
+    ViewData["CurrentGroup"] = Model.Group;
+    ViewData["CrumbUrl"] = Url.Action("Risk");
     Layout = "_AppLayout";
-    var r = Model.Row;
-    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
-    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
-    string Tone(int g) => g switch { 5 => "success", 4 => "primary", 3 => "warning", _ => "danger" };
 }
 
-<a class="back-link" asp-action="Group"><i class="ph ph-arrow-left"></i>Моя группа</a>
-
-<div class="page-title">
-    <h1>@Model.FullName</h1>
-    <p>@Model.Subtitle</p>
+<div class="page-head">
+    <div class="page-title"><h1>@Model.Name</h1><p>@Model.Group · Студент · Ваша группа</p></div>
+    <div class="page-actions">
+        @if (!string.IsNullOrEmpty(Model.Email))
+        {
+            <a class="btn btn-secondary" href="mailto:@Model.Email"><i class="ph ph-envelope-simple"></i>Написать студенту</a>
+        }
+        <form method="post" asp-action="Student" asp-route-id="@Model.Id">
+            <input type="hidden" name="take" value="true" />
+            <button type="submit" class="btn btn-primary" disabled="@Model.Taken"><i class="ph ph-check"></i>@(Model.Taken ? "В работе" : "Взять в работу")</button>
+        </form>
+    </div>
 </div>
+<partial name="_Flash" />
 
-@if (r.AtRisk || r.Warning)
+@if (Model.AtRisk)
 {
-    <div class="alert @(r.AtRisk ? "alert-error" : "alert-warning")">
-        <i class="ph ph-warning"></i>
-        <div>@Model.ReasonText</div>
+    <div class="page-body">
+<div class="notice notice-warning">
+        <span>Причина: @Ui.RiskReason(Model).@(Model.LastGrades.Count > 0 ? " Последние оценки: " + string.Join(", ", Model.LastGrades) + "." : "") Статус: @(Model.Taken ? "в работе" : "не в работе").</span>
     </div>
+</div>
 }
 
-<section class="stats">
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
-        <div class="stat-body"><div class="stat-value">@Num(r.Average)</div><div class="stat-caption">за месяц</div></div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
-        <div class="stat-body"><div class="stat-value">@Pct(r.AttendancePercent)</div><div class="stat-caption">за месяц</div></div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-calendar-x"></i>Пропуски</div>
-        <div class="stat-body"><div class="stat-value">@r.AbsentHours ч</div><div class="stat-caption">без уважительной причины</div></div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-warning-circle"></i>Уровень риска</div>
-        <div class="stat-body"><div class="stat-value">@r.LevelName</div><div class="stat-caption">@(string.IsNullOrEmpty(r.Reason) ? "в норме" : r.Reason)</div></div>
-    </div>
-</section>
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("star", "Средний балл", Ui.Num(Model.Average), "за текущий семестр", false),
+    ("check-square", "Посещаемость", Ui.Percent(Model.Attendance), "за текущий месяц", false),
+    ("calendar-x", "Пропуски", Model.AbsentHours + " ч", "из них " + Model.UnexcusedHours + " без уважительной", Model.AtRisk) }' />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-book-open"></i>Дисциплины <span class="count-badge">@Model.Subjects.Count</span></div>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>Дисциплина</th><th>Преподаватель</th><th>Оценки</th><th>Ср. балл</th><th>Пропуски</th><th>Контроль</th></tr></thead>
-                <tbody>
-                @foreach (var s in Model.Subjects)
-                {
-                    <tr>
-                        <td>@s.Subject</td>
-                        <td>@s.Teacher</td>
-                        <td><div class="grade-chips">@foreach (var g in s.Grades) { <span class="pill pill-@Tone(g)">@g</span> }@if (s.Grades.Count == 0) { <span>—</span> }</div></td>
-                        <td class="num">@Num(s.Average)</td>
-                        <td class="num">@s.AbsentHours ч</td>
-                        <td>@s.Control</td>
-                    </tr>
-                }
-                @if (Model.Subjects.Count == 0) { <tr><td colspan="6" class="empty">Данных нет</td></tr> }
-                </tbody>
-            </table>
-        </div>
-    </div>
-</section>
+<partial name="_StudentCardTables" model="Model" />
+
+<div class="page-body">
+    <form method="post" asp-action="Student" asp-route-id="@Model.Id" class="edit-card">
+        <label class="field">Комментарий куратора
+            <input type="text" name="comment" value="@Model.Comment" maxlength="500" placeholder="Что сделано, о чём договорились" />
+        </label>
+        <div><button type="submit" class="btn btn-primary">Сохранить комментарий</button></div>
+    </form>
+</div>

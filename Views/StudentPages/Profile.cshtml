@@ -2,77 +2,60 @@
 @{
     ViewData["Title"] = "Профиль";
     ViewData["Nav"] = "profile";
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
-    var saved = TempData["Saved"] as string;
-    bool Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0;
-    string Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage ?? "";
+    var passwordFailed = ViewData.ModelState.ErrorCount > 0;
 }
 
-<div class="page-title">
-    <h1>Профиль</h1>
-    <p>Личные данные и безопасность аккаунта</p>
+<div class="page-head">
+    <div class="page-title"><h1>Профиль</h1><p>Данные студента и настройки уведомлений</p></div>
+    <div class="page-actions">
+        <button type="submit" form="profile-form" class="btn btn-primary"><i class="ph ph-plus"></i>Сохранить</button>
+    </div>
 </div>
+<partial name="_Flash" />
 
-@if (!string.IsNullOrEmpty(saved))
+<form method="post" asp-action="Profile" id="profile-form" class="page-body profile-grid">
+    <div class="block">
+        <div class="block-head"><div class="panel-title"><i class="ph ph-users"></i>Личные данные</div></div>
+        <div class="block-body">
+            <div class="block-inner dialog-fields">
+                <label class="field">ФИО<input type="text" value="@Model.FullName" readonly /></label>
+                <label class="field">Группа<input type="text" value="@Model.Group" readonly /></label>
+                <label class="field">Email<input type="email" value="@Model.Email" readonly /></label>
+                <label class="field">Телефон<input type="tel" name="Phone" value="@Model.Phone" maxlength="30" placeholder="+7 700 000 00 00" /></label>
+                <button type="button" class="link-btn" data-dialog-open="password">Сменить пароль</button>
+            </div>
+        </div>
+    </div>
+    <div class="block">
+        <div class="block-head"><div class="panel-title"><i class="ph ph-warning"></i>Настройки уведомлений</div></div>
+        <div class="block-body">
+            <div class="block-inner dialog-fields">
+                <label class="check"><input type="checkbox" name="NotifyLessons" value="true" checked="@Model.NotifyLessons" />Напоминания о парах</label>
+                <label class="check"><input type="checkbox" name="NotifyGrades" value="true" checked="@Model.NotifyGrades" />Новые оценки</label>
+                <label class="check"><input type="checkbox" name="NotifyAbsences" value="true" checked="@Model.NotifyAbsences" />Предупреждения о пропусках</label>
+            </div>
+        </div>
+    </div>
+</form>
+
+<dialog id="password" class="dialog-box">
+    <form asp-action="ChangePassword" method="post" novalidate>
+        <div class="dialog-head"><div><h2>Смена пароля</h2></div></div>
+        <div class="dialog-fields">
+            <partial name="_FormErrors" />
+            <label class="field">Текущий пароль<input type="password" name="CurrentPassword" autocomplete="current-password" /></label>
+            <label class="field">Новый пароль<input type="password" name="NewPassword" autocomplete="new-password" /></label>
+            <label class="field">Повторите пароль<input type="password" name="ConfirmPassword" autocomplete="new-password" /></label>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Изменить пароль</button>
+        </div>
+    </form>
+</dialog>
+@if (passwordFailed)
 {
-    <div class="alert alert-success"><i class="ph ph-check-circle"></i><div>@saved</div></div>
+    <script>document.addEventListener('DOMContentLoaded', function () { document.getElementById('password').showModal(); });</script>
 }
-
-<section class="dash-row dash-row-even">
-    <div class="block">
-        <div class="block-head">
-            <div class="panel-title"><i class="ph ph-user"></i>Личные данные</div>
-        </div>
-        <div class="block-body">
-            <div class="block-inner">
-                <dl class="info-list">
-                    <div><dt>ФИО</dt><dd>@Model.FullName</dd></div>
-                    <div><dt>Группа</dt><dd>@Model.Group</dd></div>
-                    <div><dt>Специальность</dt><dd>@Model.Specialty</dd></div>
-                    <div><dt>Курс</dt><dd>@Model.Course</dd></div>
-                    <div><dt>Куратор</dt><dd>@Model.Curator</dd></div>
-                    <div><dt>Номер зачётной книжки</dt><dd>@Model.RecordBook</dd></div>
-                    <div><dt>Email</dt><dd>@Model.Email</dd></div>
-                </dl>
-            </div>
-        </div>
-    </div>
-
-    <div class="block">
-        <div class="block-head">
-            <div class="panel-title"><i class="ph ph-lock-key"></i>Смена пароля</div>
-        </div>
-        <div class="block-body">
-            <div class="block-inner">
-                <form asp-action="ChangePassword" method="post" class="form" novalidate data-loading>
-                    @Html.AntiForgeryToken()
-                    <partial name="_FormErrors" />
-                    <div class="fields">
-                        <div class="input">
-                            <div class="input-label-row"><label class="input-label" for="CurrentPassword">Текущий пароль</label></div>
-                            <div class="input-field @(Invalid("CurrentPassword") ? "is-invalid" : "")">
-                                <input id="CurrentPassword" name="CurrentPassword" type="password" placeholder="Введите текущий пароль" autocomplete="current-password" />
-                            </div>
-                            <span class="input-error">@Err("CurrentPassword")</span>
-                        </div>
-                        <div class="input">
-                            <div class="input-label-row"><label class="input-label" for="NewPassword">Новый пароль</label></div>
-                            <div class="input-field @(Invalid("NewPassword") ? "is-invalid" : "")">
-                                <input id="NewPassword" name="NewPassword" type="password" placeholder="Введите новый пароль" autocomplete="new-password" />
-                            </div>
-                            <span class="input-error">@Err("NewPassword")</span>
-                        </div>
-                        <div class="input">
-                            <div class="input-label-row"><label class="input-label" for="ConfirmPassword">Повторите пароль</label></div>
-                            <div class="input-field @(Invalid("ConfirmPassword") ? "is-invalid" : "")">
-                                <input id="ConfirmPassword" name="ConfirmPassword" type="password" placeholder="Повторите новый пароль" autocomplete="new-password" />
-                            </div>
-                            <span class="input-error">@Err("ConfirmPassword")</span>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-primary">Сохранить пароль</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</section>

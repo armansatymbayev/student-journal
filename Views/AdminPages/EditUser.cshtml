@@ -1,44 +1,50 @@
 @model UserInput
 @{
-    ViewData["Title"] = "Изменить пользователя";
-    ViewData["Nav"] = "users";
+    ViewData["Title"] = Model.LastName + " " + Model.FirstName;
+    ViewData["Nav"] = Model.Role == Roles.Teacher ? "teachers" : "users";
+    ViewData["Flush"] = true;
+    ViewData["CrumbText"] = "Пользователи и роли";
+    ViewData["CrumbUrl"] = Url.Action("Users");
     Layout = "_AppLayout";
     var groups = (List<SelectOption>)ViewData["Groups"]!;
-    var V = Model;
 }
 
-<a class="back-link" asp-action="Users"><i class="ph ph-arrow-left"></i>Все пользователи</a>
-
-<div class="page-title">
-    <h1>@Model.LastName @Model.FirstName</h1>
-    <p>Изменение учётной записи</p>
+<div class="page-head">
+    <div class="page-title"><h1>@Model.LastName @Model.FirstName</h1><p>@(Model.Active ? "Учётная запись активна" : "Учётная запись заблокирована")</p></div>
+    <div class="page-actions">
+        <form method="post" asp-action="ResetUserPassword" asp-route-id="@Model.Id" data-confirm="Сбросить пароль этого пользователя?">
+            <button type="submit" class="btn btn-secondary"><i class="ph ph-key"></i>Сбросить пароль</button>
+        </form>
+        <form method="post" asp-action="ToggleUser" asp-route-id="@Model.Id" data-confirm="@(Model.Active ? "Заблокировать" : "Разблокировать") пользователя?">
+            <button type="submit" class="btn btn-secondary"><i class="ph ph-lock-simple"></i>@(Model.Active ? "Заблокировать" : "Разблокировать")</button>
+        </form>
+    </div>
 </div>
-
 <partial name="_Flash" />
 
-<section class="block">
-    <div class="block-body">
-        <div class="block-inner">
-            <form method="post" asp-action="EditUser" asp-route-id="@Model.Id" class="form" data-role-form>
-                <input type="hidden" name="Role" value="@Model.Role" />
-                <div class="fields">
-            <div class="input"><label class="input-label" for="u-last">Фамилия</label><div class="input-field">
-                <input id="u-last" name="LastName" value="@V?.LastName" required maxlength="100" /></div></div>
-            <div class="input"><label class="input-label" for="u-first">Имя</label><div class="input-field">
-                <input id="u-first" name="FirstName" value="@V?.FirstName" required maxlength="100" /></div></div>
-            <div class="input"><label class="input-label" for="u-middle">Отчество</label><div class="input-field">
-                <input id="u-middle" name="MiddleName" value="@V?.MiddleName" maxlength="100" /></div></div>
-            <div class="input"><label class="input-label" for="u-email">Почта</label><div class="input-field">
-                <input id="u-email" name="Email" type="email" value="@V?.Email" required maxlength="200" /></div></div>
-            <div class="input" data-role-only="Student"><label class="input-label" for="u-group">Группа</label><div class="input-field">
-                <select id="u-group" name="GroupId" class="plain-select">@foreach (var o in groups) { <option value="@o.Value" selected="@(o.Value == V?.GroupId?.ToString())">@o.Label</option> }</select></div></div>
-            <div class="input" data-role-only="Student"><label class="input-label" for="u-book">Номер зачётной книжки</label><div class="input-field">
-                <input id="u-book" name="RecordBookNumber" value="@V?.RecordBookNumber" maxlength="30" /></div></div>
-            <div class="input" data-role-only="Teacher"><label class="input-label" for="u-pos">Должность</label><div class="input-field">
-                <input id="u-pos" name="Position" value="@V?.Position" maxlength="100" /></div></div>
-                </div>
-                <div><button type="submit" class="btn btn-primary">Сохранить</button></div>
-            </form>
+<div class="page-body">
+    <form method="post" asp-action="EditUser" asp-route-id="@Model.Id" class="report-card edit-card">
+        <input type="hidden" name="Role" value="@Model.Role" />
+        <div class="dialog-row">
+            <label class="field"><span>Фамилия</span><input name="LastName" value="@Model.LastName" required maxlength="100" /></label>
+            <label class="field"><span>Имя</span><input name="FirstName" value="@Model.FirstName" required maxlength="100" /></label>
         </div>
-    </div>
-</section>
+        <label class="field"><span>Отчество</span><input name="MiddleName" value="@Model.MiddleName" maxlength="100" /></label>
+        <label class="field"><span>E-mail</span><input name="Email" type="email" value="@Model.Email" required maxlength="200" /></label>
+        <label class="field"><span>Телефон</span><input name="Phone" type="tel" value="@Model.Phone" maxlength="30" /></label>
+        @if (Model.Role == Roles.Student)
+        {
+            <label class="field"><span>Группа</span><select name="GroupId">
+                @foreach (var o in groups) { <option value="@o.Value" selected="@(o.Value == Model.GroupId?.ToString())">@o.Label</option> }
+            </select></label>
+            <label class="field"><span>Номер зачётной книжки</span><input name="RecordBookNumber" value="@Model.RecordBookNumber" maxlength="30" /></label>
+        }
+        @if (Model.Role == Roles.Teacher)
+        {
+            <label class="field"><span>Должность</span><input name="Position" value="@Model.Position" maxlength="100" /></label>
+            <label class="field"><span>Кафедра</span><input name="Department" value="@Model.Department" maxlength="150" /></label>
+            <label class="check"><input type="checkbox" name="OnLeave" value="true" checked="@Model.OnLeave" />В отпуске</label>
+        }
+        <div class="dialog-foot"><button type="submit" class="btn btn-primary">Сохранить</button></div>
+    </form>
+</div>

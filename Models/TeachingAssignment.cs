@@ -17,6 +17,8 @@ public class TeachingAssignment
     /// <summary>Учебный год, например «2025-2026».</summary>
     public string AcademicYear { get; set; } = string.Empty;
     public int Semester { get; set; }
+    public LessonType LoadType { get; set; } = LessonType.Lecture;
+    public int? Hours { get; set; }
 
     public ICollection<Lesson> Lessons { get; set; } = new List<Lesson>();
 }

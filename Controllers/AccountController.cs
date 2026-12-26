@@ -62,6 +62,8 @@ public class AccountController : Controller
 
         if (result.Succeeded)
         {
+            user.LastLoginAt = DateTime.UtcNow;
+            await _userManager.UpdateAsync(user);
             if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
             return RedirectToAction("Index", "Home");
@@ -136,6 +138,8 @@ public class AccountController : Controller
         }
 
         await _signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
+        user.LastLoginAt = DateTime.UtcNow;
+        await _userManager.UpdateAsync(user);
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             return Redirect(returnUrl);
         return RedirectToAction("Index", "Home");

@@ -6,7 +6,7 @@ public record SelectOption(string Value, string Label);
 
 // ---------- Мои оценки ----------
 public record SubjectGradeRow(int SubjectId, string Subject, string Teacher, List<int> Grades,
-    decimal? Average, int Absences, int ExcusedAbsences, string Control);
+    decimal? Average, int Absences, int ExcusedAbsences, Models.ControlType Control);
 
 public class StudentGradesViewModel
 {
@@ -21,6 +21,7 @@ public class StudentGradesViewModel
     public List<SelectOption> Semesters { get; set; } = new();
     public List<SelectOption> Controls { get; set; } = new();
     public List<SubjectGradeRow> Rows { get; set; } = new();
+    public int GroupId { get; set; }
 }
 
 // ---------- Оценки по дисциплине ----------
@@ -34,11 +35,12 @@ public class StudentSubjectViewModel
     public decimal? Average { get; set; }
     public int Absences { get; set; }
     public int ExcusedAbsences { get; set; }
+    public string GroupName { get; set; } = "";
     public List<GradeEntryRow> Entries { get; set; } = new();
 }
 
 // ---------- Посещаемость ----------
-public record AbsenceRow(string Date, string Subject, string Pair, string Mark, string Tone, string Reason);
+public record AbsenceRow(string Date, string Subject, string Pair, string Mark, string Tone, string Reason, string SubjectKey = "");
 
 public class StudentAttendanceViewModel
 {
@@ -59,7 +61,7 @@ public class StudentAttendanceViewModel
 }
 
 // ---------- Расписание ----------
-public record ScheduleLesson(string Subject, string Details);
+public record ScheduleLesson(string Subject, string Details, int Id, bool CanDelete);
 
 public class ScheduleDay
 {
@@ -86,16 +88,22 @@ public class StudentProfileViewModel
 {
     public string FullName { get; set; } = "";
     public string Group { get; set; } = "";
-    public string Specialty { get; set; } = "";
-    public int Course { get; set; }
     public string Email { get; set; } = "";
-    public string RecordBook { get; set; } = "—";
-    public string Curator { get; set; } = "—";
-
+    public string Phone { get; set; } = "";
     public bool NotifyLessons { get; set; } = true;
     public bool NotifyGrades { get; set; } = true;
-    public bool NotifyRisk { get; set; } = true;
+    public bool NotifyAbsences { get; set; } = true;
 }
+
+public class ProfileInput
+{
+    [StringLength(30, ErrorMessage = "Слишком длинный номер")]
+    public string? Phone { get; set; }
+    public bool NotifyLessons { get; set; }
+    public bool NotifyGrades { get; set; }
+    public bool NotifyAbsences { get; set; }
+}
+
 
 public class ChangePasswordInput
 {

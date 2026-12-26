@@ -20,6 +20,7 @@ public class Attendance
     public Student Student { get; set; } = null!;
 
     public AttendanceStatus Status { get; set; } = AttendanceStatus.Present;
+    public string? Document { get; set; }
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

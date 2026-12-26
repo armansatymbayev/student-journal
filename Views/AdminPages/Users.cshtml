@@ -2,80 +2,91 @@
 @{
     ViewData["Title"] = "Пользователи и роли";
     ViewData["Nav"] = "users";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
     var groups = (List<SelectOption>)ViewData["Groups"]!;
-    UserInput? V = null;
+    var tabs = new (string Key, string Title, string Role)[] {
+        ("all", "Все", ""), ("students", "Студенты", "Студент"), ("teachers", "Преподаватели", "Преподаватель"), ("admins", "Администраторы", "Администратор") };
+    bool Is(AdminUserRow u, string role) => role == "" || u.Roles.Contains(role);
+    string Login(DateTime? utc)
+    {
+        if (utc is null) { return "—"; }
+        var d = utc.Value.AddHours(5); // время колледжа (UTC+5)
+        var today = DateTime.UtcNow.AddHours(5).Date;
+        return d.Date == today ? $"Сегодня, {d:HH:mm}" : d.Date == today.AddDays(-1) ? $"Вчера, {d:HH:mm}" : d.ToString("dd.MM.yyyy");
+    }
 }
 
-<div class="page-title">
-    <h1>Пользователи и роли</h1>
-    <p>Учётные записи системы</p>
+<div class="page-head">
+    <div class="page-title"><h1>Пользователи и роли</h1><p>@Ui.Count(Model.Count, "пользователь", "пользователя", "пользователей")</p></div>
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary" data-dialog-open="import"><i class="ph ph-upload-simple"></i>Импорт из Excel</button>
+        <button type="button" class="btn btn-primary" data-dialog-open="add-user"><i class="ph ph-plus"></i>Добавить пользователя</button>
+    </div>
+</div>
+<partial name="_Flash" />
+
+<div class="tabs">
+    @foreach (var t in tabs)
+    {
+        <button type="button" class="tab @(t.Key == "all" ? "active" : "")" data-tab="@t.Key">@t.Title · @Model.Count(u => Is(u, t.Role))</button>
+    }
 </div>
 
-<partial name="_Flash" />
-@if (TempData["Password"] is string issued)
+@foreach (var t in tabs)
 {
-    <div class="alert alert-success"><i class="ph ph-key"></i><div>Временный пароль: <strong>@issued</strong>. Передайте его пользователю — повторно он не показывается.</div></div>
-}
-
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-users"></i>Пользователи <span class="count-badge">@Model.Count</span></div>
-        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-user"><i class="ph ph-plus"></i>Добавить</button>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table table-users">
-                <thead><tr><th>ФИО</th><th>Почта</th><th>Роль</th><th>Статус</th><th></th></tr></thead>
+    <div class="page-body" data-tab-panel="@t.Key" data-table hidden="@(t.Key != "all")">
+        <div class="toolbar">
+            <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО, логину или e-mail" /></label>
+            <div class="filters">
+                <label class="filter">Роль<i class="ph ph-caret-down"></i><select data-filter="role" aria-label="Роль"><option value="">Все</option></select></label>
+                <label class="filter">Статус<i class="ph ph-caret-down"></i><select data-filter="status" aria-label="Статус"><option value="">Все</option></select></label>
+            </div>
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Пользователь</th><th>E-mail</th><th>Роль</th><th>Статус</th><th>Последний вход</th></tr></thead>
                 <tbody>
-                @foreach (var u in Model)
-                {
-                    <tr>
-                        <td>@u.FullName</td>
-                        <td>@u.Email</td>
-                        <td>@u.Roles</td>
-                        <td><span class="pill @(u.Active ? "pill-success" : "pill-neutral")">@(u.Active ? "Активен" : "Заблокирован")</span></td>
-                        <td class="row-actions">
-                            <a class="btn btn-secondary btn-sm" asp-action="EditUser" asp-route-id="@u.Id">Изменить</a>
-                            <form method="post" asp-action="ResetUserPassword" asp-route-id="@u.Id" data-confirm="Сбросить пароль пользователя?">
-                                <button type="submit" class="btn btn-secondary btn-sm">Сбросить пароль</button>
-                            </form>
-                            <form method="post" asp-action="ToggleUser" asp-route-id="@u.Id">
-                                <button type="submit" class="btn btn-secondary btn-sm">@(u.Active ? "Заблокировать" : "Разблокировать")</button>
-                            </form>
-                        </td>
-                    </tr>
-                }
+                    @foreach (var u in Model.Where(u => Is(u, t.Role)))
+                    {
+                        <tr data-row data-href="@Url.Action("EditUser", new { id = u.Id })" data-role="@u.Roles.Replace(", ", "|")" data-status="@(u.Active ? "Активен" : "Заблокирован")">
+                            <td><a class="person" asp-action="EditUser" asp-route-id="@u.Id"><span class="avatar-sm">@Ui.Initials(u.FullName)</span>@u.FullName</a></td>
+                            <td>@u.Email</td>
+                            <td><span class="pill pill-neutral">@u.Roles</span></td>
+                            <td><span class="pill pill-@(u.Active ? "success" : "danger")">@(u.Active ? "Активен" : "Заблокирован")</span></td>
+                            <td class="tbl-num">@Login(u.LastLogin)</td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="5">Пользователи не найдены</td></tr>
                 </tbody>
             </table>
         </div>
+        <partial name="_TableFoot" />
     </div>
-</section>
+}
 
-<dialog id="add-user" class="dialog">
-    <form method="post" asp-action="CreateUser" class="dialog-body form" data-role-form>
-        <div class="card-heading"><h1>Добавить пользователя</h1><p>Пароль будет создан автоматически</p></div>
-        <div class="fields">
-            <div class="input"><label class="input-label" for="u-role">Роль</label><div class="input-field">
-                <select id="u-role" name="Role" class="plain-select"><option value="Student">Студент</option><option value="Teacher">Преподаватель</option></select></div></div>
-            <div class="input"><label class="input-label" for="u-last">Фамилия</label><div class="input-field">
-                <input id="u-last" name="LastName" value="@V?.LastName" required maxlength="100" /></div></div>
-            <div class="input"><label class="input-label" for="u-first">Имя</label><div class="input-field">
-                <input id="u-first" name="FirstName" value="@V?.FirstName" required maxlength="100" /></div></div>
-            <div class="input"><label class="input-label" for="u-middle">Отчество</label><div class="input-field">
-                <input id="u-middle" name="MiddleName" value="@V?.MiddleName" maxlength="100" /></div></div>
-            <div class="input"><label class="input-label" for="u-email">Почта</label><div class="input-field">
-                <input id="u-email" name="Email" type="email" value="@V?.Email" required maxlength="200" /></div></div>
-            <div class="input" data-role-only="Student"><label class="input-label" for="u-group">Группа</label><div class="input-field">
-                <select id="u-group" name="GroupId" class="plain-select">@foreach (var o in groups) { <option value="@o.Value" selected="@(o.Value == V?.GroupId?.ToString())">@o.Label</option> }</select></div></div>
-            <div class="input" data-role-only="Student"><label class="input-label" for="u-book">Номер зачётной книжки</label><div class="input-field">
-                <input id="u-book" name="RecordBookNumber" value="@V?.RecordBookNumber" maxlength="30" /></div></div>
-            <div class="input" data-role-only="Teacher"><label class="input-label" for="u-pos">Должность</label><div class="input-field">
-                <input id="u-pos" name="Position" value="@V?.Position" maxlength="100" /></div></div>
+<dialog id="add-user" class="dialog-box">
+    <form method="post" asp-action="CreateUser">
+        <div class="dialog-head">
+            <div><h2>Новый пользователь</h2><p>Логин и временный пароль придут на почту</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
         </div>
-        <div class="dialog-actions">
+        <div class="dialog-fields">
+            <label class="field"><span>Роль</span><select name="Role"><option value="Student">Студент</option><option value="Teacher">Преподаватель</option></select></label>
+            <div class="dialog-row">
+                <label class="field"><span>Фамилия</span><input name="LastName" required /></label>
+                <label class="field"><span>Имя</span><input name="FirstName" required /></label>
+            </div>
+            <label class="field"><span>Отчество</span><input name="MiddleName" placeholder="Необязательно" /></label>
+            <label class="field"><span>E-mail</span><input type="email" name="Email" required /></label>
+            <label class="field"><span>Группа (для студента)</span><select name="GroupId">@foreach (var g in groups) { <option value="@g.Value">@g.Label</option> }</select></label>
+            <label class="check"><input type="checkbox" name="Invite" value="true" checked />Отправить приглашение на почту</label>
+        </div>
+        <div class="dialog-foot">
             <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
             <button type="submit" class="btn btn-primary">Добавить</button>
         </div>
     </form>
 </dialog>
+<partial name="_ImportDialog" model='("students", "Импорт студентов")' />

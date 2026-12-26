@@ -2,71 +2,120 @@
 @{
     ViewData["Title"] = "Группы и студенты";
     ViewData["Nav"] = "groups";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
+    var total = Model.Rows.Sum(r => r.Students);
 }
 
-<div class="page-title">
-    <h1>Группы и студенты</h1>
-    <p>Учебные группы колледжа и их кураторы</p>
+<div class="page-head">
+    <div class="page-title">
+        <h1>Группы и студенты</h1>
+        <p>@Ui.Count(Model.Rows.Count, "группа", "группы", "групп") · @Ui.Count(total, "студент", "студента", "студентов")</p>
+    </div>
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary" data-dialog-open="import"><i class="ph ph-upload-simple"></i>Импорт из Excel</button>
+        <button type="button" class="btn btn-primary" data-dialog-open="add-group"><i class="ph ph-plus"></i>Добавить группу</button>
+    </div>
 </div>
-
 <partial name="_Flash" />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-graduation-cap"></i>Группы <span class="count-badge">@Model.Rows.Count</span></div>
+<div class="tabs">
+    <button type="button" class="tab active" data-tab="groups">Группы</button>
+    <button type="button" class="tab" data-tab="students">Все студенты</button>
+</div>
+
+<div class="page-body" data-tab-panel="groups" data-table>
+    <div class="toolbar">
+        <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по названию группы..." /></label>
         <div class="filters">
-            <form method="get" class="search">
-                <i class="ph ph-magnifying-glass"></i>
-                <input name="q" value="@Model.Query" placeholder="Поиск по группам" aria-label="Поиск" />
-            </form>
-            <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-group"><i class="ph ph-plus"></i>Добавить группу</button>
+            <label class="filter">Специальность<i class="ph ph-caret-down"></i><select data-filter="spec" aria-label="Специальность"><option value="">Все</option></select></label>
+            <label class="filter">Курс<i class="ph ph-caret-down"></i><select data-filter="course" aria-label="Курс"><option value="">Все</option></select></label>
+            <label class="filter">Куратор<i class="ph ph-caret-down"></i><select data-filter="curator" aria-label="Куратор"><option value="">Все</option></select></label>
         </div>
     </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>Группа</th><th>Специальность</th><th>Курс</th><th>Куратор</th><th>Студентов</th><th></th></tr></thead>
-                <tbody>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Группа</th><th>Специальность</th><th>Куратор</th><th>Студентов</th><th>Ср. балл</th><th>Посещаемость</th><th>Риск</th></tr></thead>
+            <tbody>
                 @foreach (var g in Model.Rows)
                 {
-                    <tr>
+                    <tr data-row data-href="@Url.Action("Group", new { id = g.Id })" data-spec="@g.Specialty" data-course="@g.Course" data-curator="@g.Curator">
                         <td><a asp-action="Group" asp-route-id="@g.Id">@g.Name</a></td>
-                        <td>@g.Specialty</td>
-                        <td class="num">@g.Course</td>
+                        <td class="wrap">@g.Specialty</td>
                         <td>@g.Curator</td>
-                        <td class="num">@g.Students</td>
-                        <td class="row-actions">
-                            <form method="post" asp-action="DeleteGroup" asp-route-id="@g.Id" data-confirm="Удалить группу «@g.Name»?">
-                                <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
-                            </form>
+                        <td class="tbl-num">@g.Students</td>
+                        <td class="tbl-num">@Ui.Num(g.Average)</td>
+                        <td class="tbl-num">@Ui.Percent(g.Attendance)</td>
+                        <td>
+                            @if (g.AtRisk == 0) { <span class="pill pill-success">Нет риска</span> }
+                            else { <span class="pill pill-@(g.AtRisk >= 5 ? "danger" : "warning")">@Ui.Count(g.AtRisk, "студент", "студента", "студентов")</span> }
                         </td>
                     </tr>
                 }
-                @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="empty">Группы не найдены</td></tr> }
-                </tbody>
-            </table>
+                <tr data-none hidden><td class="empty" colspan="7">Группы не найдены</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <partial name="_TableFoot" />
+</div>
+
+<div class="page-body" data-tab-panel="students" data-table hidden>
+    <div class="toolbar">
+        <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО..." /></label>
+        <div class="filters">
+            <label class="filter">Группа<i class="ph ph-caret-down"></i><select data-filter="group" aria-label="Группа"><option value="">Все</option></select></label>
+            <label class="filter">Статус<i class="ph ph-caret-down"></i><select data-filter="risk" aria-label="Статус"><option value="">Все</option></select></label>
         </div>
     </div>
-</section>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Студент</th><th>Группа</th><th>Ср. балл</th><th>Посещаемость</th><th>Пропуски</th><th>Риск</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Students)
+                {
+                    <tr data-row data-href="@Url.Action("Student", new { id = s.Id })" data-group="@s.Group" data-risk="@s.LevelName">
+                        <td><a class="person" asp-action="Student" asp-route-id="@s.Id"><span class="avatar-sm">@Ui.Initials(s.FullName)</span>@s.FullName</a></td>
+                        <td>@s.Group</td>
+                        <td class="tbl-num">@Ui.Num(s.Average)</td>
+                        <td class="tbl-num">@Ui.Percent(s.AttendancePercent)</td>
+                        <td class="tbl-num">@(s.AbsentHours + s.ExcusedHours) ч</td>
+                        <td><span class="pill pill-@s.LevelTone">@s.LevelName</span></td>
+                    </tr>
+                }
+                <tr data-none hidden><td class="empty" colspan="6">Студенты не найдены</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <partial name="_TableFoot" />
+</div>
 
-<dialog id="add-group" class="dialog">
-    <form method="post" asp-action="CreateGroup" class="dialog-body form">
-        <div class="card-heading"><h1>Новая группа</h1><p>Укажите название, специальность и курс</p></div>
-        <div class="fields">
-            <div class="input"><label class="input-label" for="g-name">Название</label><div class="input-field"><input id="g-name" name="name" required maxlength="50" placeholder="9-2-ПОИС-24" /></div></div>
-            <div class="input"><label class="input-label" for="g-spec">Специальность</label><div class="input-field"><input id="g-spec" name="specialty" required maxlength="150" placeholder="Программное обеспечение" /></div></div>
-            <div class="input"><label class="input-label" for="g-course">Курс</label><div class="input-field">
-                <select id="g-course" name="course" class="plain-select">@for (var c = 1; c <= 4; c++) { <option value="@c">@c</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="g-cur">Куратор</label><div class="input-field">
-                <select id="g-cur" name="curatorId" class="plain-select">
-                    <option value="">Не назначен</option>
-                    @foreach (var o in Model.Curators) { <option value="@o.Value">@o.Label</option> }
-                </select></div></div>
+<dialog id="add-group" class="dialog-box">
+    <form method="post" asp-action="CreateGroup">
+        <div class="dialog-head">
+            <div><h2>Новая группа</h2><p>Укажите данные новой группы</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
         </div>
-        <div class="dialog-actions">
+        <div class="dialog-fields">
+            <div class="dialog-row">
+                <label class="field"><span>Название</span><input name="name" required maxlength="50" placeholder="9-2-ПОИС-24" /></label>
+                <label class="field"><span>Курс</span><select name="course">@for (var c = 1; c <= 4; c++) { <option value="@c">@c курс</option> }</select></label>
+            </div>
+            <label class="field"><span>Специальность</span><input name="specialty" required maxlength="200" list="specialties" />
+                <datalist id="specialties">@foreach (var sp in Model.Rows.Select(r => r.Specialty).Distinct()) { <option value="@sp"></option> }</datalist></label>
+            <label class="field"><span>Куратор</span><select name="curatorId">
+                <option value="">Не назначен</option>
+                @foreach (var o in Model.Curators) { <option value="@o.Value">@o.Label</option> }
+            </select></label>
+            <div class="dialog-row">
+                <label class="field"><span>Год набора</span><input type="number" name="year" min="2000" max="2100" value="@DateTime.Today.Year" /></label>
+                <label class="field"><span>Мест</span><input type="number" name="capacity" min="1" max="100" value="25" /></label>
+            </div>
+        </div>
+        <div class="dialog-foot">
             <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
-            <button type="submit" class="btn btn-primary">Добавить</button>
+            <button type="submit" class="btn btn-primary">Создать</button>
         </div>
     </form>
 </dialog>
+<partial name="_ImportDialog" model='("students", "Импорт студентов")' />

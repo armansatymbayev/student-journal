@@ -2,42 +2,65 @@
 @{
     ViewData["Title"] = "Пороги зоны риска";
     ViewData["Nav"] = "thresholds";
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
 }
 
-<div class="page-title">
-    <h1>Пороги зоны риска</h1>
-    <p>Студент попадает в зону риска, если превышен любой из порогов</p>
-</div>
-
-<partial name="_Flash" />
-
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-sliders-horizontal"></i>Параметры</div>
-    </div>
-    <div class="block-body">
-        <div class="block-inner">
-            <form method="post" class="form">
-                <div class="fields">
-                    <div class="input">
-                        <label class="input-label" asp-for="MaxAbsencePercent">Максимальная доля пропусков, %</label>
-                        <div class="input-field"><input asp-for="MaxAbsencePercent" type="number" step="0.1" /></div>
-                        <span asp-validation-for="MaxAbsencePercent" class="input-error"></span>
-                    </div>
-                    <div class="input">
-                        <label class="input-label" asp-for="MinAverageGrade">Минимальный средний балл</label>
-                        <div class="input-field"><input asp-for="MinAverageGrade" type="number" step="0.1" /></div>
-                        <span asp-validation-for="MinAverageGrade" class="input-error"></span>
-                    </div>
-                    <div class="input">
-                        <label class="input-label" asp-for="MaxUnsatisfactoryGrades">Максимум неудовлетворительных оценок</label>
-                        <div class="input-field"><input asp-for="MaxUnsatisfactoryGrades" type="number" /></div>
-                        <span asp-validation-for="MaxUnsatisfactoryGrades" class="input-error"></span>
-                    </div>
-                </div>
-                <div><button type="submit" class="btn btn-primary">Сохранить</button></div>
-            </form>
+<form method="post" asp-action="Thresholds" id="thresholds-form">
+    <div class="page-head">
+        <div class="page-title"><h1>Пороги зоны риска</h1><p>Студент попадает в зону риска, если выполнено хотя бы одно условие</p></div>
+        <div class="page-actions">
+            <button type="button" class="btn btn-secondary" data-defaults>Сбросить по умолчанию</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
         </div>
     </div>
-</section>
+    <partial name="_Flash" />
+    <div class="page-body report-grid">
+        <section class="report-card">
+            <h2>Условия</h2>
+            <label class="field"><span>Доля пропусков без уважительной причины, %</span>
+                <input type="number" name="MaxAbsencePercent" min="1" max="100" step="1" required value="@Model.MaxAbsencePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                <span asp-validation-for="MaxAbsencePercent"></span></label>
+            <label class="field"><span>Минимальный средний балл</span>
+                <input type="number" name="MinAverageGrade" min="2" max="5" step="0.1" required value="@Model.MinAverageGrade.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture)" />
+                <span asp-validation-for="MinAverageGrade"></span></label>
+            <label class="field"><span>Допустимое число неудовлетворительных оценок</span>
+                <input type="number" name="MaxUnsatisfactoryGrades" min="0" max="50" required value="@Model.MaxUnsatisfactoryGrades" />
+                <span asp-validation-for="MaxUnsatisfactoryGrades"></span></label>
+            <label class="field"><span>Период расчёта</span><select disabled><option>Текущий месяц</option></select></label>
+        </section>
+        <section class="report-card">
+            <h2>Предпросмотр</h2>
+            <div class="preview-box preview-column">
+                <p data-preview>Считаем…</p>
+                <p class="chip-meta" data-preview-groups>Список групп, которых коснутся изменения, появится здесь</p>
+            </div>
+        </section>
+    </div>
+</form>
+<script>
+    (function () {
+        var form = document.getElementById('thresholds-form'), timer;
+        var names = ['MaxAbsencePercent', 'MinAverageGrade', 'MaxUnsatisfactoryGrades'];
+        function preview() {
+            // сервер разбирает числа в русском формате
+            var q = names.map(function (n) { return n + '=' + encodeURIComponent(form.elements[n].value); }).join('&');
+            fetch('/admin/thresholds/preview?' + q).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                if (!d) return;
+                form.querySelector('[data-preview]').textContent = 'При этих порогах в зоне риска окажутся студентов: ' + d.count +
+                    ' (' + (d.diff > 0 ? '+' : '') + d.diff + ' к текущим)';
+                form.querySelector('[data-preview-groups]').textContent = d.groups.length
+                    ? 'Изменения коснутся групп: ' + d.groups.join(', ')
+                    : 'Список групп, которых коснутся изменения, появится здесь';
+            });
+        }
+        form.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(preview, 300); });
+        form.querySelector('[data-defaults]').addEventListener('click', function () {
+            form.elements.MaxAbsencePercent.value = 25;
+            form.elements.MinAverageGrade.value = '3.0';
+            form.elements.MaxUnsatisfactoryGrades.value = 3;
+            preview();
+        });
+        preview();
+    })();
+</script>

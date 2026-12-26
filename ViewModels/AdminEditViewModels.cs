@@ -12,18 +12,15 @@ public class UserInput
     public int? GroupId { get; set; }
     public string? RecordBookNumber { get; set; }
     public string? Position { get; set; }
+    public string? Phone { get; set; }
+    public DateOnly? EnrolledAt { get; set; }
+    public string? Department { get; set; }
+    public bool Invite { get; set; }
+    public bool OnLeave { get; set; }
+    public bool Active { get; set; } = true;
 }
 
-public record ScheduleEditRow(int Id, string Date, int Pair, string Subject, string Teacher, string Type, bool CanDelete);
-
-public class ScheduleEditViewModel
-{
-    public int? GroupId { get; set; }
-    public int Week { get; set; }
-    public string DefaultDate { get; set; } = string.Empty;
-    public List<SelectOption> Assignments { get; set; } = new();
-    public List<ScheduleEditRow> Rows { get; set; } = new();
-}
+public record ScheduleAssignment(int Id, int GroupId, string Subject, string Teacher);
 
 /// <summary>Отчёт в виде таблицы: для файла CSV и для печатной версии (PDF).</summary>
 public record ReportTable(string Title, string Subtitle, string FileName, string[] Headers, List<string[]> Rows)
@@ -37,4 +34,29 @@ public record ReportTable(string Title, string Subtitle, string FileName, string
         var utf8 = System.Text.Encoding.UTF8;
         return utf8.GetPreamble().Concat(utf8.GetBytes(sb.ToString())).ToArray();
     }
+}
+
+public record ReportType(string Key, string Title, string Description);
+
+public class ReportQuery
+{
+    public string? Type { get; set; }
+    public int? GroupId { get; set; }
+    public int? SubjectId { get; set; }
+    public DateOnly? From { get; set; }
+    public DateOnly? To { get; set; }
+    public string? Format { get; set; }
+}
+
+public class ReportPage
+{
+    public List<ReportType> Types { get; set; } = new();
+    public string Type { get; set; } = "";
+    public List<SelectOption> Groups { get; set; } = new();
+    public List<SelectOption> Subjects { get; set; } = new();
+    public int GroupId { get; set; }
+    public int? SubjectId { get; set; }
+    public DateOnly From { get; set; }
+    public DateOnly To { get; set; }
+    public ReportTable Table { get; set; } = null!;
 }

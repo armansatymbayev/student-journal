@@ -17,79 +17,68 @@ public class ScheduleEditService
     public static int WeekOf(DateOnly date) =>
         (Monday(date).DayNumber - Monday(DateOnly.FromDateTime(DateTime.Today)).DayNumber) / 7;
 
-    public async Task<ScheduleEditViewModel> GetAsync(int? groupId, int week)
+    /// <summary>Нагрузка для формы «Новое занятие».</summary>
+    public async Task<List<ScheduleAssignment>> GetAsync()
     {
-        var monday = Monday(DateOnly.FromDateTime(DateTime.Today)).AddDays(week * 7);
-        var sunday = monday.AddDays(6);
-
-        var assignments = await _db.TeachingAssignments.AsNoTracking()
-            .Where(a => a.GroupId == groupId)
+        var list = await _db.TeachingAssignments.AsNoTracking()
             .OrderBy(a => a.Subject.Name)
             .Select(a => new
             {
-                a.Id, a.Semester, Subject = a.Subject.Name,
+                a.Id, a.GroupId, Subject = a.Subject.Name,
                 a.Teacher.User.LastName, a.Teacher.User.FirstName, a.Teacher.User.MiddleName
             }).ToListAsync();
-
-        var lessons = await _db.Lessons.AsNoTracking()
-            .Where(l => l.TeachingAssignment.GroupId == groupId && l.Date >= monday && l.Date <= sunday)
-            .OrderBy(l => l.Date).ThenBy(l => l.PairNumber)
-            .Select(l => new
-            {
-                l.Id, l.Date, l.PairNumber, l.Type,
-                Subject = l.TeachingAssignment.Subject.Name,
-                l.TeachingAssignment.Teacher.User.LastName,
-                l.TeachingAssignment.Teacher.User.FirstName,
-                l.TeachingAssignment.Teacher.User.MiddleName,
-                Marked = l.Grades.Any() || l.Attendances.Any()
-            }).ToListAsync();
-
-        return new ScheduleEditViewModel
-        {
-            GroupId = groupId,
-            Week = week,
-            DefaultDate = monday.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-            Assignments = assignments.Select(a => new SelectOption(a.Id.ToString(),
-                $"{a.Subject} — {AnalyticsService.ShortName(a.LastName, a.FirstName, a.MiddleName)} ({a.Semester} сем.)")).ToList(),
-            Rows = lessons.Select(l => new ScheduleEditRow(l.Id, l.Date.ToString("ddd, d MMMM"), l.PairNumber, l.Subject,
-                AnalyticsService.ShortName(l.LastName, l.FirstName, l.MiddleName),
-                StudentDashboardService.LessonTypeName(l.Type), !l.Marked)).ToList()
-        };
+        return list.Select(a => new ScheduleAssignment(a.Id, a.GroupId, a.Subject,
+            AnalyticsService.ShortName(a.LastName, a.FirstName, a.MiddleName))).ToList();
     }
 
-    /// <summary>Добавляет занятие на выбранную дату и, при необходимости, на следующие недели.</summary>
-    public async Task<(string? Error, string Message)> CreateAsync(int assignmentId, DateOnly date, int pair,
-        LessonType type, string? topic, int weeks)
+    public async Task<(string? Error, string Message)> CreateAsync(int assignmentId, DateOnly date, int pair, string? room)
     {
         if (date == default) return ("Укажите дату", "");
         if (date.DayOfWeek == DayOfWeek.Sunday) return ("Воскресенье — выходной", "");
         if (pair is < 1 or > 6) return ("Номер пары — от 1 до 6", "");
-        if (!Enum.IsDefined(type)) return ("Выберите тип занятия", "");
-        weeks = Math.Clamp(weeks, 1, 18);
+        room = string.IsNullOrWhiteSpace(room) ? null : room.Trim();
+        if (room?.Length > 20) return ("Слишком длинный номер аудитории", "");
 
         var a = await _db.TeachingAssignments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == assignmentId);
         if (a is null) return ("Сначала назначьте нагрузку для этой группы", "");
+        if (await BusyAsync(date, pair, a.GroupId, a.TeacherId)) return ("Группа или преподаватель уже заняты в это время", "");
+
+        _db.Lessons.Add(new Lesson { TeachingAssignmentId = a.Id, Date = date, PairNumber = pair, Type = a.LoadType, Room = room });
+        await _db.SaveChangesAsync();
+        return (null, "Занятие добавлено");
+    }
+
+    /// <summary>Переносит занятия показанной недели на следующую; занятые пары пропускаются.</summary>
+    public async Task<(string? Error, string Message)> CopyWeekAsync(int groupId, int week)
+    {
+        var monday = Monday(DateOnly.FromDateTime(DateTime.Today)).AddDays(week * 7);
+        var saturday = monday.AddDays(5);
+        var lessons = await _db.Lessons.AsNoTracking()
+            .Where(l => l.TeachingAssignment.GroupId == groupId && l.Date >= monday && l.Date <= saturday)
+            .Select(l => new { l.TeachingAssignmentId, l.TeachingAssignment.TeacherId, l.Date, l.PairNumber, l.Type, l.Room })
+            .ToListAsync();
+        if (lessons.Count == 0) return ("На этой неделе нет занятий", "");
 
         var added = 0;
-        var busy = 0;
-        for (var i = 0; i < weeks; i++)
+        foreach (var l in lessons)
         {
-            var day = date.AddDays(i * 7);
-            // в одну пару группа и преподаватель могут быть только на одном занятии
-            var taken = await _db.Lessons.AnyAsync(l => l.Date == day && l.PairNumber == pair
-                && (l.TeachingAssignment.GroupId == a.GroupId || l.TeachingAssignment.TeacherId == a.TeacherId));
-            if (taken) { busy++; continue; }
+            var date = l.Date.AddDays(7);
+            if (await BusyAsync(date, l.PairNumber, groupId, l.TeacherId)) continue;
             _db.Lessons.Add(new Lesson
             {
-                TeachingAssignmentId = a.Id, Date = day, PairNumber = pair, Type = type,
-                Topic = string.IsNullOrWhiteSpace(topic) ? null : topic.Trim()
+                TeachingAssignmentId = l.TeachingAssignmentId, Date = date, PairNumber = l.PairNumber, Type = l.Type, Room = l.Room
             });
             added++;
         }
-        if (added == 0) return ("Группа или преподаватель уже заняты в это время", "");
+        if (added == 0) return ("На следующей неделе все эти пары уже заняты", "");
         await _db.SaveChangesAsync();
-        return (null, busy == 0 ? $"Добавлено занятий: {added}" : $"Добавлено занятий: {added}, пропущено из-за пересечений: {busy}");
+        return (null, $"Скопировано занятий: {added}");
     }
+
+    // в одну пару группа и преподаватель могут быть только на одном занятии
+    private Task<bool> BusyAsync(DateOnly date, int pair, int groupId, int teacherId) =>
+        _db.Lessons.AnyAsync(l => l.Date == date && l.PairNumber == pair
+            && (l.TeachingAssignment.GroupId == groupId || l.TeachingAssignment.TeacherId == teacherId));
 
     public async Task<string?> DeleteAsync(int id)
     {

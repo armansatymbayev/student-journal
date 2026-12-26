@@ -1,0 +1,22 @@
+@model (string Kind, string Title)
+<dialog id="import" class="dialog-box">
+    <form method="post" asp-controller="AdminPages" asp-action="Import" asp-route-kind="@Model.Kind" enctype="multipart/form-data">
+        <div class="dialog-head">
+            <div><h2>@Model.Title</h2><p>Загрузите таблицу по <a asp-controller="AdminPages" asp-action="ImportTemplate" asp-route-kind="@Model.Kind">шаблону</a></p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="dialog-fields">
+            <label class="dropzone">
+                <i class="ph ph-upload-simple"></i>
+                <span>Перетащите файл .xlsx сюда или нажмите, чтобы выбрать</span>
+                <input type="file" name="file" accept=".xlsx" required />
+            </label>
+            <label class="field"><span>Лист</span><select disabled><option>Лист 1 (первый)</option></select></label>
+            <label class="check"><input type="checkbox" name="skipErrors" value="true" />Пропускать строки с ошибками</label>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Импортировать</button>
+        </div>
+    </form>
+</dialog>

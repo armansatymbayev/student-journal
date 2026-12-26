@@ -14,10 +14,13 @@ public class TeacherController : Controller
     private readonly TeacherService _service;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    public TeacherController(TeacherService service, UserManager<ApplicationUser> userManager)
+    private readonly ReportService _reports;
+
+    public TeacherController(TeacherService service, UserManager<ApplicationUser> userManager, ReportService reports)
     {
         _service = service;
         _userManager = userManager;
+        _reports = reports;
     }
 
     private string UserId => _userManager.GetUserId(User)!;
@@ -67,24 +70,25 @@ public class TeacherController : Controller
     }
 
     [HttpGet("reports")]
-    public async Task<IActionResult> Reports(string? type, int? assignmentId)
+    public async Task<IActionResult> Reports(ReportQuery query)
     {
-        var model = await _service.GetReportsAsync(UserId, type, assignmentId);
-        return model is null ? Forbid() : View(model);
+        if (await _service.TeacherIdAsync(UserId) is not { } teacherId) return Forbid();
+        var page = await _reports.BuildAsync(query, teacherId);
+        return View(page);
     }
 
     [HttpGet("reports/download")]
-    public async Task<IActionResult> Download(string type, int assignmentId)
+    public async Task<IActionResult> Download(ReportQuery query)
     {
-        var file = await _service.BuildReportAsync(UserId, type, assignmentId);
-        if (file is null) return NotFound();
-        return File(file.ToCsv(), "text/csv; charset=utf-8", file.FileName);
-    }
-
-    [HttpGet("reports/print")]
-    public async Task<IActionResult> Print(string type, int assignmentId)
-    {
-        var table = await _service.BuildReportAsync(UserId, type, assignmentId);
-        return table is null ? NotFound() : View("ReportPrint", table);
+        if (await _service.TeacherIdAsync(UserId) is not { } teacherId) return Forbid();
+        var page = await _reports.BuildAsync(query, teacherId);
+        var table = page.Table;
+        return query.Format switch
+        {
+            "pdf" => View("ReportPrint", table),
+            "csv" => File(table.ToCsv(), "text/csv; charset=utf-8", table.FileName),
+            _ => File(Xlsx.Write(table.Rows.Prepend(table.Headers)), Xlsx.ContentType,
+                Path.ChangeExtension(table.FileName, ".xlsx"))
+        };
     }
 }

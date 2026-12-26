@@ -34,6 +34,14 @@
     <p>@Model.Subtitle</p>
 </div>
 
+@if (ViewData["Card"] is StudentJournal.Services.StudentCard { AtRisk: true } card)
+{
+    <div class="notice notice-warning">
+        <span>Вы в зоне риска: @Ui.RiskReason(card). Обратитесь к куратору @card.Curator.TrimEnd('.').</span>
+        @if (card.Reason == "Пропуски") { <a asp-controller="StudentPages" asp-action="Attendance">Посмотреть пропуски</a> }
+    </div>
+}
+
 <!-- Карточки -->
 <section class="stats stats-3">
     <div class="stat">

@@ -2,42 +2,110 @@
 @{
     ViewData["Title"] = Model.Name;
     ViewData["Nav"] = "groups";
+    ViewData["Flush"] = true;
+    ViewData["CrumbText"] = "Группы";
+    ViewData["CrumbUrl"] = Url.Action("Groups");
     Layout = "_AppLayout";
-    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
-    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
 }
 
-<a class="back-link" asp-action="Groups"><i class="ph ph-arrow-left"></i>Все группы</a>
+<div class="page-head">
+    <div class="page-title"><h1>@Model.Name</h1><p>@Model.Subtitle</p></div>
+    <div class="page-actions">
+        @if (Model.Rows.Count == 0)
+        {
+            <form method="post" asp-action="DeleteGroup" asp-route-id="@Model.Id" data-confirm="Удалить группу «@Model.Name»?">
+                <button type="submit" class="btn btn-secondary"><i class="ph ph-trash"></i>Удалить группу</button>
+            </form>
+        }
+        <button type="button" class="btn btn-secondary" data-dialog-open="import"><i class="ph ph-upload-simple"></i>Импорт из Excel</button>
+        <button type="button" class="btn btn-primary" data-dialog-open="add-student"><i class="ph ph-plus"></i>Добавить студента</button>
+    </div>
+</div>
+<partial name="_Flash" />
 
-<div class="page-title">
-    <h1>@Model.Name</h1>
-    <p>@Model.Subtitle</p>
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("users", "Средний балл", Ui.Num(Model.Average), "средний за семестр", false),
+    ("users", "Посещаемость", Ui.Percent(Model.Attendance), "за текущий месяц", false),
+    ("users", "В зоне риска", Model.AtRisk.ToString(), "из " + Ui.Count(Model.Rows.Count, "студента", "студентов", "студентов"), Model.AtRisk > 0) }' />
+
+<div class="tabs">
+    <button type="button" class="tab active" data-tab="students">Студенты</button>
+    <button type="button" class="tab" data-tab="subjects">Дисциплины и преподаватели</button>
+    <a class="tab" asp-action="Schedule" asp-route-groupId="@Model.Id">Расписание</a>
 </div>
 
-<div class="filters">
-    <button type="button" class="btn btn-secondary btn-sm" data-print><i class="ph ph-file-pdf"></i>Сохранить в PDF</button>
+<div class="page-body" data-tab-panel="students" data-table>
+    <div class="toolbar">
+        <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО..." /></label>
+        <div class="filters">
+            <label class="filter">Статус<i class="ph ph-caret-down"></i><select data-filter="risk" aria-label="Статус"><option value="">Все</option></select></label>
+        </div>
+    </div>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Студент</th><th>Ср. балл</th><th>Посещаемость</th><th>Пропуски</th><th>Риск</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Rows)
+                {
+                    <tr data-row data-href="@Url.Action("Student", new { id = s.Id })" data-risk="@s.LevelName">
+                        <td><a class="person" asp-action="Student" asp-route-id="@s.Id"><span class="avatar-sm">@Ui.Initials(s.FullName)</span>@s.FullName</a></td>
+                        <td class="tbl-num">@Ui.Num(s.Average)</td>
+                        <td class="tbl-num">@Ui.Percent(s.AttendancePercent)</td>
+                        <td class="tbl-num">@(s.AbsentHours + s.ExcusedHours) ч</td>
+                        <td><span class="pill pill-@s.LevelTone">@s.LevelName</span></td>
+                    </tr>
+                }
+                <tr data-none hidden><td class="empty" colspan="5">Студенты не найдены</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <partial name="_TableFoot" />
 </div>
 
-<section class="stats stats-3">
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
-        <div class="stat-body"><div class="stat-value">@Num(Model.Average)</div><div class="stat-caption">за месяц</div></div>
+<div class="page-body" data-tab-panel="subjects" hidden>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Дисциплина</th><th>Преподаватель</th><th>Вид занятий</th><th>Часы</th></tr></thead>
+            <tbody>
+                @foreach (var a in Model.Load)
+                {
+                    <tr>
+                        <td class="wrap">@a.Subject</td>
+                        <td><span class="person"><span class="avatar-sm">@Ui.Initials(a.Teacher)</span>@a.Teacher</span></td>
+                        <td><span class="pill pill-@(a.Type == LessonType.Lecture ? "primary" : "success")">@Ui.LessonName(a.Type)</span></td>
+                        <td class="tbl-num">@(a.Hours?.ToString() ?? "—")</td>
+                    </tr>
+                }
+                @if (Model.Load.Count == 0) { <tr><td class="empty" colspan="4">Нагрузка не назначена</td></tr> }
+            </tbody>
+        </table>
     </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
-        <div class="stat-body"><div class="stat-value">@Pct(Model.Attendance)</div><div class="stat-caption">за месяц</div></div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-warning"></i>В зоне риска</div>
-        <div class="stat-body"><div class="stat-value">@Model.AtRisk</div><div class="stat-caption">студентов</div></div>
-    </div>
-</section>
+</div>
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-users"></i>Студенты <span class="count-badge">@Model.Rows.Count</span></div>
-    </div>
-    <div class="block-body">
-        <partial name="_RiskTable" model="Model.Rows" />
-    </div>
-</section>
+<dialog id="add-student" class="dialog-box">
+    <form method="post" asp-action="CreateUser">
+        <input type="hidden" name="Role" value="Student" />
+        <input type="hidden" name="returnGroup" value="@Model.Id" />
+        <div class="dialog-head">
+            <div><h2>Новый студент</h2><p>Логин и временный пароль придут на почту</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="dialog-fields">
+            <div class="dialog-row">
+                <label class="field"><span>Фамилия</span><input name="LastName" required /></label>
+                <label class="field"><span>Имя</span><input name="FirstName" required /></label>
+            </div>
+            <label class="field"><span>Отчество</span><input name="MiddleName" placeholder="Необязательно" /></label>
+            <label class="field"><span>Группа</span><select name="GroupId"><option value="@Model.Id">@Model.Name</option></select></label>
+            <label class="field"><span>E-mail</span><input type="email" name="Email" required /></label>
+            <label class="field"><span>Телефон</span><input type="tel" name="Phone" placeholder="+7 (___) ___-__-__" /></label>
+            <label class="field"><span>Дата зачисления</span><input type="date" name="EnrolledAt" /></label>
+            <label class="check"><input type="checkbox" name="Invite" value="true" checked />Отправить приглашение на почту</label>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+        </div>
+    </form>
+</dialog>
+<partial name="_ImportDialog" model='("students", "Импорт студентов")' />

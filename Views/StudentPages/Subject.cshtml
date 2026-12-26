@@ -2,69 +2,40 @@
 @{
     ViewData["Title"] = Model.Subject;
     ViewData["Nav"] = "grades";
+    ViewData["Flush"] = true;
+    ViewData["CrumbText"] = "Мои оценки";
+    ViewData["CrumbUrl"] = Url.Action("Grades");
     Layout = "_AppLayout";
-
-    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
-    string Tone(int g) => g switch { 5 => "success", 4 => "primary", 3 => "warning", _ => "danger" };
 }
 
-<div class="page-title">
-    <a asp-action="Grades" class="back-link"><i class="ph ph-arrow-left"></i>Мои оценки</a>
-    <h1>@Model.Subject</h1>
-    <p>Преподаватель: @Model.Subtitle</p>
+<div class="page-head">
+    <div class="page-title"><h1>@Model.Subject</h1><p>@Model.Subtitle</p></div>
+    <div class="page-actions"><a class="btn btn-secondary" asp-action="Grades"><i class="ph ph-arrow-left"></i>К списку оценок</a></div>
 </div>
 
-<section class="stats stats-3">
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
-        <div class="stat-body">
-            <div class="stat-value">@Num(Model.Average)</div>
-            <div class="stat-caption">@Model.Entries.Count оценок</div>
-        </div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-calendar-x"></i>Пропуски</div>
-        <div class="stat-body">
-            <div class="stat-value">@Model.Absences</div>
-            <div class="stat-caption">без уважительной причины</div>
-        </div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-calendar-check"></i>По уважительной причине</div>
-        <div class="stat-body">
-            <div class="stat-value">@Model.ExcusedAbsences</div>
-            <div class="stat-caption">пар</div>
-        </div>
-    </div>
-</section>
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("star", "Средний балл", Ui.Num(Model.Average), "по дисциплине", false),
+    ("calendar-x", "Пропуски", Model.Absences.ToString(), "по неуважительной причине", Model.Absences > 0),
+    ("notebook", "Оценок", Model.Entries.Count.ToString(), "за семестр", false) }' />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-star"></i>Оценки по занятиям <span class="count-badge">@Model.Entries.Count</span></div>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead>
-                    <tr><th>Дата</th><th>Тип занятия</th><th>Тема</th><th>Оценка</th><th>Комментарий</th></tr>
-                </thead>
-                <tbody>
+<div class="page-body" data-table>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Дата</th><th>Тип работы</th><th>Тема</th><th>Оценка</th><th>Комментарий преподавателя</th></tr></thead>
+            <tbody>
                 @foreach (var e in Model.Entries)
                 {
-                    <tr>
-                        <td>@e.Date</td>
+                    <tr data-row>
+                        <td class="tbl-num">@e.Date</td>
                         <td>@e.Type</td>
-                        <td>@e.Topic</td>
-                        <td><span class="pill pill-@Tone(e.Value)">@e.Value</span></td>
-                        <td>@(string.IsNullOrEmpty(e.Comment) ? "—" : e.Comment)</td>
+                        <td class="wrap">@e.Topic</td>
+                        <td><span class="pill pill-@Ui.GradeTone(e.Value)">@e.Value</span></td>
+                        <td class="wrap">@(string.IsNullOrEmpty(e.Comment) ? "—" : e.Comment)</td>
                     </tr>
                 }
-                @if (Model.Entries.Count == 0)
-                {
-                    <tr><td colspan="5" class="empty">Оценок пока нет</td></tr>
-                }
-                </tbody>
-            </table>
-        </div>
+                <tr data-none hidden><td class="empty" colspan="5">Оценок пока нет</td></tr>
+            </tbody>
+        </table>
     </div>
-</section>
+    <partial name="_TableFoot" />
+</div>

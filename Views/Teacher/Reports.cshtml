@@ -1,51 +1,8 @@
-@model ReportsViewModel
+@model ReportPage
 @{
     ViewData["Title"] = "Отчёты";
     ViewData["Nav"] = "reports";
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
 }
-
-<div class="page-title">
-    <h1>Отчёты</h1>
-    <p>Выберите тип отчёта и параметры</p>
-</div>
-
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-chart-bar"></i>Параметры отчёта</div>
-    </div>
-    <div class="block-body">
-        <div class="block-inner">
-            <form method="get" asp-action="Download" class="form">
-                <div class="fields">
-                    <div class="input">
-                        <label class="input-label" for="type">Тип отчёта</label>
-                        <div class="input-field">
-                            <select id="type" name="type" class="plain-select">
-                                @foreach (var t in Model.Types)
-                                {
-                                    <option value="@t.Value" selected="@(t.Value == Model.Type)">@t.Label</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-                    <div class="input">
-                        <label class="input-label" for="assignmentId">Группа и дисциплина</label>
-                        <div class="input-field">
-                            <select id="assignmentId" name="assignmentId" class="plain-select">
-                                @foreach (var a in Model.Assignments)
-                                {
-                                    <option value="@a.Value" selected="@(a.Value == Model.AssignmentId.ToString())">@a.Label</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-                </div>
-                <div class="filters">
-                    <button type="submit" class="btn btn-primary" disabled="@(Model.Assignments.Count == 0)"><i class="ph ph-download-simple"></i>Скачать отчёт (CSV)</button>
-                    <button type="submit" class="btn btn-secondary" formaction="@Url.Action("Print")" disabled="@(Model.Assignments.Count == 0)"><i class="ph ph-file-pdf"></i>Версия для PDF</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</section>
+<partial name="_Reports" model="Model" />

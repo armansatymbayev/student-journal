@@ -1,37 +1,92 @@
-@model CuratorGroupViewModel
+@model CuratorAbsencesViewModel
 @{
     ViewData["Title"] = "Пропуски";
     ViewData["Nav"] = "absences";
+    ViewData["Flush"] = true;
+    ViewData["SearchPlaceholder"] = "Поиск студента...";
     Layout = "_AppLayout";
-    var rows = Model.Rows.OrderByDescending(r => r.AbsentHours).ToList();
+    var total = Model.Rows.Count * 2;
+    var excused = Model.Rows.Count(r => r.Excused) * 2;
+    var percent = total == 0 ? 0 : (int)Math.Round((total - excused) * 100m / total);
 }
 
-<div class="page-title">
-    <h1>Пропуски</h1>
-    <p>@Model.GroupName · за текущий месяц</p>
-</div>
-
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-calendar-x"></i>Пропуски студентов <span class="count-badge">@rows.Count</span></div>
+<div class="page-head">
+    <div class="page-title"><h1>Пропуски</h1><p>Группа @Model.GroupName · @Model.MonthTitle</p></div>
+    <div class="page-actions">
+        <label class="btn btn-secondary month-btn">@Model.MonthTitle
+            <input type="month" value="@Model.Month" aria-label="Месяц" onchange="location.href='/curator/absences?month=' + this.value" />
+        </label>
+        <a class="btn btn-primary" asp-action="AbsencesExport" asp-route-month="@Model.Month">Экспорт</a>
     </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>Студент</th><th>Без причины</th><th>По уважительной</th><th>Доля пропусков</th></tr></thead>
+</div>
+<partial name="_Flash" />
+
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("calendar-x", "Всего пропусков", total + " ч", "за месяц", false),
+    ("warning-circle", "Без уважительной", (total - excused) + " ч", percent + "% от всех", total - excused > 0),
+    ("check-circle", "По уважительной", excused + " ч", "со справкой", false) }' />
+
+<div class="page-body" data-table>
+    <div class="tbox">
+        <div class="toolbar">
+            <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО" /></label>
+            <div class="filters">
+                <label class="filter">Дисциплина<i class="ph ph-caret-down"></i><select data-filter="subject" aria-label="Дисциплина"><option value="">Все</option></select></label>
+                <label class="filter">Причина<i class="ph ph-caret-down"></i><select data-filter="reason" aria-label="Причина"><option value="">Все</option></select></label>
+            </div>
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Студент</th><th>Дата</th><th>Дисциплина</th><th>Часы</th><th>Причина</th><th>Документ</th></tr></thead>
                 <tbody>
-                @foreach (var r in rows)
-                {
-                    <tr>
-                        <td><a asp-action="Student" asp-route-id="@r.Id">@r.FullName</a></td>
-                        <td class="num">@r.AbsentHours ч</td>
-                        <td class="num">@r.ExcusedHours ч</td>
-                        <td class="num">@r.AbsencePercent.ToString("0.0")%</td>
-                    </tr>
-                }
-                @if (rows.Count == 0) { <tr><td colspan="4" class="empty">Данных нет</td></tr> }
+                    @foreach (var r in Model.Rows)
+                    {
+                        var reason = r.Excused ? "Справка" : "Без причины";
+                        <tr data-row data-subject="@r.Subject" data-reason="@reason" data-absence="@r.Id" data-name="@r.Name" data-document="@r.Document">
+                            <td><span class="person"><span class="avatar-sm">@Ui.Initials(r.Name)</span>@r.Name</span></td>
+                            <td class="tbl-num">@r.Date.ToString("dd.MM.yyyy")</td>
+                            <td class="wrap">@r.Subject</td>
+                            <td class="tbl-num">2 ч</td>
+                            <td><span class="pill pill-@(r.Excused ? "primary" : "danger")">@reason</span></td>
+                            <td>@(string.IsNullOrEmpty(r.Document) ? "—" : r.Document)</td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="6">Пропусков нет</td></tr>
                 </tbody>
             </table>
         </div>
+        <partial name="_TableFoot" />
     </div>
-</section>
+</div>
+
+<dialog id="absence" class="dialog-box">
+    <form method="post" asp-action="Document">
+        <input type="hidden" name="id" />
+        <input type="hidden" name="month" value="@Model.Month" />
+        <div class="dialog-head"><div><h2>Документ по пропуску</h2><p data-absence-name></p></div></div>
+        <div class="dialog-fields">
+            <label class="field">Документ
+                <input type="text" name="document" maxlength="100" placeholder="Справка №12" />
+            </label>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    (function () {
+        var dialog = document.getElementById('absence');
+        document.querySelectorAll('tr[data-absence]').forEach(function (row) {
+            row.style.cursor = 'pointer';
+            row.addEventListener('click', function () {
+                dialog.querySelector('[name=id]').value = row.dataset.absence;
+                dialog.querySelector('[name=document]').value = row.dataset.document || '';
+                dialog.querySelector('[data-absence-name]').textContent = row.dataset.name;
+                dialog.showModal();
+            });
+        });
+    })();
+</script>

@@ -2,12 +2,14 @@
 @{
     ViewData["Title"] = "Расписание";
     ViewData["Nav"] = "schedule";
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
 }
 
-<div class="page-title">
-    <h1>Расписание</h1>
-    <p>@Model.WeekLabel</p>
+<div class="page-head">
+    <div class="page-title"><h1>Расписание</h1><p>Неделя @Model.WeekLabel</p></div>
 </div>
 
-<partial name="_ScheduleBlock" model="Model" />
+<div class="page-body"><div class="tbox week">
+    <partial name="_ScheduleBlock" model="Model" />
+</div></div>

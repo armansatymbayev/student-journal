@@ -2,32 +2,40 @@
 @{
     ViewData["Title"] = "Зона риска";
     ViewData["Nav"] = "risk";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
-    var groupId = Model.GroupId?.ToString() ?? "";
+    var percent = Model.TotalStudents == 0 ? 0m : Model.Rows.Count * 100m / Model.TotalStudents;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var start = AnalyticsService.AcademicYearStart(today);
+    var months = new List<DateOnly>();
+    for (var m = new DateOnly(today.Year, today.Month, 1); m >= start; m = m.AddMonths(-1)) { months.Add(m); }
+    string MonthName(DateOnly d) => char.ToUpper(d.ToString("MMMM")[0]) + d.ToString("MMMM yyyy")[1..];
 }
 
-<div class="page-title">
-    <h1>Зона риска</h1>
-    <p>Студенты с высоким уровнем риска за выбранный месяц</p>
-</div>
-
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-warning"></i>Студенты <span class="count-badge">@Model.Rows.Count</span></div>
-        <form method="get" class="filters">
-            <label class="select-btn">
-                <i class="ph ph-users"></i>
-                <span>@(Model.Groups.FirstOrDefault(o => o.Value == groupId)?.Label ?? "Все группы")</span>
-                <i class="ph ph-caret-down"></i>
-                <select name="groupId" onchange="this.form.submit()" aria-label="Группа">
-                    <option value="" selected="@(groupId == "")">Все группы</option>
-                    @foreach (var o in Model.Groups) { <option value="@o.Value" selected="@(o.Value == groupId)">@o.Label</option> }
+<div class="page-head">
+    <div class="page-title">
+        <h1>Зона риска</h1>
+        <p>@Ui.Count(Model.Rows.Count, "студент", "студента", "студентов") · @percent.ToString("0.0")% от всех</p>
+    </div>
+    <div class="page-actions">
+        <form method="get">
+            <input type="hidden" name="groupId" value="@Model.GroupId" />
+            <label class="btn btn-secondary month-btn">
+                @MonthName(DateOnly.ParseExact(Model.Month + "-01", "yyyy-MM-dd"))<i class="ph ph-caret-down"></i>
+                <select name="month" onchange="this.form.submit()" aria-label="Месяц">
+                    @foreach (var m in months) { <option value="@m.ToString("yyyy-MM")" selected="@(m.ToString("yyyy-MM") == Model.Month)">@MonthName(m)</option> }
                 </select>
             </label>
-            <input type="hidden" name="month" value="@Model.Month" />
         </form>
+        <a class="btn btn-primary" asp-action="RiskExport" asp-route-month="@Model.Month" asp-route-groupId="@Model.GroupId"><i class="ph ph-export"></i>Экспорт</a>
     </div>
-    <div class="block-body">
-        <partial name="_RiskTable" model="Model.Rows" view-data='new ViewDataDictionary(ViewData) { { "ShowGroup", true } }' />
+</div>
+
+<div class="page-stats">
+    <div class="notice">
+        Пороги: пропуски &gt; @Model.Settings.MaxAbsencePercent.ToString("0")% · средний балл &lt; @Model.Settings.MinAverageGrade.ToString("0.0") · неудовлетворительных &gt; @Model.Settings.MaxUnsatisfactoryGrades
+        <a asp-action="Thresholds">Изменить</a>
     </div>
-</section>
+</div>
+<partial name="_RiskList" model="Model" />

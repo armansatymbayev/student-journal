@@ -1,0 +1,47 @@
+@model AdminRiskViewModel
+@{
+    var curator = ViewData["Curator"] is true;
+}
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("calendar-x", "Пропуски", Model.Rows.Count(r => r.Reason == "Пропуски").ToString(), "студентов", false),
+    ("star", "Низкий балл", Model.Rows.Count(r => r.Reason == "Низкий балл").ToString(), "студентов", false),
+    ("warning-circle", "Неуд. оценки", Model.Rows.Count(r => r.Reason == "Неуд. оценки").ToString(), "студентов", false) }' />
+
+<div class="page-body" data-table>
+    <div class="@(curator ? "tbox" : "page-stack")">
+        <div class="toolbar">
+            <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО" /></label>
+            @if (!curator)
+            {
+                <div class="filters">
+                    <label class="filter">Группа<i class="ph ph-caret-down"></i><select data-filter="group" aria-label="Группа"><option value="">Все</option></select></label>
+                    <label class="filter">Специальность<i class="ph ph-caret-down"></i><select data-filter="spec" aria-label="Специальность"><option value="">Все</option></select></label>
+                    <label class="filter">Курс<i class="ph ph-caret-down"></i><select data-filter="course" aria-label="Курс"><option value="">Все</option></select></label>
+                </div>
+            }
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Студент</th><th>Группа</th><th>Пропуски</th><th>Ср. балл</th><th>Неуд.</th><th>Причина</th><th>Проблемные дисциплины</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var info = Model.GroupInfo.GetValueOrDefault(r.GroupId);
+                        var href = curator ? Url.Action("Student", "Curator", new { id = r.Id }) : Url.Action("Student", "AdminPages", new { id = r.Id });
+                        <tr data-row data-href="@href" data-group="@r.Group" data-spec="@info.Specialty" data-course="@(info.Course > 0 ? info.Course : "")">
+                            <td><a class="person" href="@href"><span class="avatar-sm">@Ui.Initials(r.FullName)</span>@r.FullName</a></td>
+                            <td>@r.Group</td>
+                            <td class="tbl-num">@r.AbsencePercent.ToString("0")%</td>
+                            <td class="tbl-num">@Ui.Num(r.Average)</td>
+                            <td class="tbl-num">@r.Unsatisfactory</td>
+                            <td><span class="pill pill-@(r.Reason == "Пропуски" ? "danger" : r.Reason == "Низкий балл" ? "warning" : "neutral")">@r.Reason</span></td>
+                            <td class="wrap"><span class="chips">@foreach (var s in Model.Problems.GetValueOrDefault(r.Id) ?? new List<string>()) { <span class="pill pill-neutral">@s</span> }</span></td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="7">Студентов в зоне риска нет</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <partial name="_TableFoot" />
+    </div>
+</div>

@@ -53,21 +53,22 @@ public class UserAdminService
             EmailConfirmed = true,
             LastName = Clean(input.LastName)!,
             FirstName = Clean(input.FirstName)!,
-            MiddleName = Clean(input.MiddleName)
+            MiddleName = Clean(input.MiddleName),
+            PhoneNumber = Clean(input.Phone)
         };
         var password = NewPassword();
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync() : null;
         var result = await _users.CreateAsync(user, password);
         if (result.Succeeded) result = await _users.AddToRoleAsync(user, input.Role);
         if (!result.Succeeded) return ("Не удалось создать пользователя. Проверьте почту.", null);
 
         if (input.Role == Roles.Student)
-            _db.Students.Add(new Student { UserId = user.Id, GroupId = input.GroupId!.Value, RecordBookNumber = Clean(input.RecordBookNumber) });
+            _db.Students.Add(new Student { UserId = user.Id, GroupId = input.GroupId!.Value, RecordBookNumber = Clean(input.RecordBookNumber), EnrolledAt = input.EnrolledAt });
         else
-            _db.Teachers.Add(new Teacher { UserId = user.Id, Position = Clean(input.Position) });
+            _db.Teachers.Add(new Teacher { UserId = user.Id, Position = Clean(input.Position), Department = Clean(input.Department) });
         await _db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return (null, password);
     }
 
@@ -87,7 +88,12 @@ public class UserAdminService
             Email = user.Email,
             GroupId = student?.GroupId,
             RecordBookNumber = student?.RecordBookNumber,
-            Position = teacher?.Position
+            Position = teacher?.Position,
+            Department = teacher?.Department,
+            OnLeave = teacher?.OnLeave ?? false,
+            Active = user.IsActive,
+            Phone = user.PhoneNumber,
+            EnrolledAt = student?.EnrolledAt
         };
     }
 
@@ -98,7 +104,7 @@ public class UserAdminService
         input.Role = current.Role; // роль здесь не меняется
         if (await ValidateAsync(input) is { } error) return error;
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync() : null;
         var user = (await _users.FindByIdAsync(input.Id!))!;
         var email = Clean(input.Email)!;
         if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
@@ -109,6 +115,7 @@ public class UserAdminService
         user.LastName = Clean(input.LastName)!;
         user.FirstName = Clean(input.FirstName)!;
         user.MiddleName = Clean(input.MiddleName);
+        if (Clean(input.Phone) is { } phone) user.PhoneNumber = phone;
         if (!(await _users.UpdateAsync(user)).Succeeded) return "Не удалось сохранить. Проверьте почту.";
 
         if (input.Role == Roles.Student)
@@ -121,9 +128,11 @@ public class UserAdminService
         {
             var teacher = await _db.Teachers.FirstAsync(t => t.UserId == user.Id);
             teacher.Position = Clean(input.Position);
+            teacher.Department = Clean(input.Department);
+            teacher.OnLeave = input.OnLeave;
         }
         await _db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return null;
     }
 

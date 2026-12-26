@@ -21,6 +21,7 @@ public class Lesson
     /// <summary>Номер пары в расписании (1–6).</summary>
     public int PairNumber { get; set; }
     public string? Topic { get; set; }
+    public string? Room { get; set; }
     public LessonType Type { get; set; } = LessonType.Lecture;
 
     public ICollection<Grade> Grades { get; set; } = new List<Grade>();

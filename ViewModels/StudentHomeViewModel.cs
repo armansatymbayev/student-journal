@@ -6,6 +6,7 @@ public record ChartPoint(string Label, decimal? Mine, decimal? Group);
 
 public class StudentHomeViewModel
 {
+    public int StudentId { get; set; }
     public string Greeting { get; set; } = "";
     public string Subtitle { get; set; } = "";
     public string MonthLower { get; set; } = "";

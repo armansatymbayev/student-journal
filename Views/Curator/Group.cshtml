@@ -2,44 +2,82 @@
 @{
     ViewData["Title"] = "Моя группа";
     ViewData["Nav"] = "mygroup";
+    ViewData["Flush"] = true;
+    ViewData["SearchPlaceholder"] = "Поиск студента...";
     Layout = "_AppLayout";
-    string Num(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
-    string Pct(decimal? v) => v.HasValue ? v.Value.ToString("0.0") + "%" : "—";
+    var tab = ViewData["Tab"] as string ?? "students";
 }
 
-<div class="page-title">
-    <h1>@Model.GroupName</h1>
-    <p>@Model.Subtitle</p>
+<div class="page-head">
+    <div class="page-title"><h1>@Model.GroupName</h1><p>@Model.Subtitle</p></div>
+    <div class="page-actions">
+        <a class="btn btn-primary" href="mailto:?bcc=@Uri.EscapeDataString(string.Join(",", Model.Emails))"><i class="ph ph-envelope-simple"></i>Написать группе</a>
+    </div>
+</div>
+<partial name="_Flash" />
+
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("star", "Средний балл", Ui.Num(Model.Average), "за " + Model.Month, false),
+    ("check-square", "Посещаемость", Ui.Percent(Model.Attendance), "за " + Model.Month, false),
+    ("warning", "В зоне риска", Model.AtRisk.ToString(), "из " + Model.Students + " студентов", Model.AtRisk > 0) }' />
+
+<div class="tabs">
+    <button type="button" class="tab @(tab == "students" ? "active" : "")" data-tab="students">Студенты</button>
+    <button type="button" class="tab" data-tab="subjects">Дисциплины и преподаватели</button>
+    <button type="button" class="tab @(tab == "schedule" ? "active" : "")" data-tab="schedule">Расписание</button>
 </div>
 
-<div class="filters">
-    <button type="button" class="btn btn-secondary btn-sm" data-print><i class="ph ph-file-pdf"></i>Сохранить в PDF</button>
+<div class="page-body" data-tab-panel="students" hidden="@(tab != "students")" data-table>
+    <div class="tbox">
+        <div class="toolbar">
+            <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО" /></label>
+            <div class="filters">
+                <label class="filter">Статус<i class="ph ph-caret-down"></i><select data-filter="status" aria-label="Статус"><option value="">Все</option></select></label>
+            </div>
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Студент</th><th>Ср. балл</th><th>Посещаемость</th><th>Пропуски, ч</th><th>Риск</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var href = Url.Action("Student", new { id = r.Id });
+                        <tr data-row data-href="@href" data-status="@r.LevelName">
+                            <td><a class="person" href="@href"><span class="avatar-sm">@Ui.Initials(r.FullName)</span>@r.FullName</a></td>
+                            <td class="tbl-num">@Ui.Num(r.Average)</td>
+                            <td class="tbl-num">@Ui.Percent(r.AttendancePercent)</td>
+                            <td class="tbl-num">@(r.AbsentHours + r.ExcusedHours)</td>
+                            <td><span class="pill pill-@(r.AtRisk ? "danger" : r.Warning ? "warning" : "success")">@r.LevelName</span></td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="5">Студенты не найдены</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <partial name="_TableFoot" />
+    </div>
 </div>
 
-<section class="stats">
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-users"></i>Студентов</div>
-        <div class="stat-body"><div class="stat-value">@Model.Students</div><div class="stat-caption">в группе</div></div>
+<div class="page-body" data-tab-panel="subjects" hidden>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Дисциплина</th><th>Преподаватель</th><th>Контроль</th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Subjects)
+                {
+                    <tr>
+                        <td class="wrap">@x.Subject</td>
+                        <td><span class="person"><span class="avatar-sm">@Ui.Initials(x.Teacher)</span>@x.Teacher</span></td>
+                        <td><span class="pill pill-@Ui.ControlTone(x.Control)">@Ui.ControlName(x.Control)</span></td>
+                    </tr>
+                }
+                @if (Model.Subjects.Count == 0) { <tr><td class="empty" colspan="3">Нагрузка группы ещё не назначена</td></tr> }
+            </tbody>
+        </table>
     </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-star"></i>Средний балл</div>
-        <div class="stat-body"><div class="stat-value">@Num(Model.Average)</div><div class="stat-caption">за месяц</div></div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
-        <div class="stat-body"><div class="stat-value">@Pct(Model.Attendance)</div><div class="stat-caption">за месяц</div></div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-warning"></i>В зоне риска</div>
-        <div class="stat-body"><div class="stat-value">@Model.AtRisk</div><div class="stat-caption">требуют внимания</div></div>
-    </div>
-</section>
+</div>
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-users"></i>Студенты группы <span class="count-badge">@Model.Rows.Count</span></div>
-    </div>
-    <div class="block-body">
-        <partial name="_RiskTable" model="Model.Rows" view-data='new ViewDataDictionary(ViewData) { { "StudentController", "Curator" } }' />
-    </div>
-</section>
+<div class="page-body" data-tab-panel="schedule" hidden="@(tab != "schedule")">
+    <p class="list-meta">@Model.Schedule.WeekLabel</p>
+    <partial name="_ScheduleBlock" model="Model.Schedule" />
+</div>

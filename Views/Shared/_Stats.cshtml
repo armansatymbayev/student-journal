@@ -1,0 +1,18 @@
+@model System.ValueTuple<string, string, string, string, bool>[]
+<div class="page-stats">
+    <div class="stats @(Model.Length == 3 ? "stats-3" : "")">
+        @foreach (var s in Model)
+        {
+            <div class="stat">
+                <div class="stat-head">
+                    <i class="ph ph-@s.Item1"></i><span>@s.Item2</span>
+                    @if (s.Item5) { <i class="ph ph-warning stat-warning"></i> }
+                </div>
+                <div class="stat-body">
+                    <span class="stat-value">@s.Item3</span>
+                    <span class="stat-caption">@s.Item4</span>
+                </div>
+            </div>
+        }
+    </div>
+</div>

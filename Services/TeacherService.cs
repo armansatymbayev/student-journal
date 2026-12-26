@@ -15,7 +15,7 @@ public class TeacherService
 
     public static readonly string[] StatusKeys = { "Present", "Absent", "ExcusedAbsent", "Late" };
 
-    private Task<int?> TeacherIdAsync(string userId) =>
+    public Task<int?> TeacherIdAsync(string userId) =>
         _db.Teachers.AsNoTracking().Where(t => t.UserId == userId).Select(t => (int?)t.Id).FirstOrDefaultAsync();
 
     private static decimal? Avg(IEnumerable<int> v)
@@ -45,7 +45,7 @@ public class TeacherService
             .OrderBy(l => l.PairNumber)
             .Select(l => new
             {
-                l.Id, l.PairNumber,
+                l.Id, l.PairNumber, l.Room,
                 Subject = l.TeachingAssignment.Subject.Name,
                 Group = l.TeachingAssignment.Group.Name,
                 Filled = l.Attendances.Any()
@@ -84,7 +84,7 @@ public class TeacherService
             Today = lessons.Select(l =>
             {
                 var (s, e) = StudentDashboardService.Bells.TryGetValue(l.PairNumber, out var b) ? b : (new TimeOnly(0, 0), new TimeOnly(0, 0));
-                return new TeacherLessonRow(l.Id, $"{l.PairNumber} пара", $"{s:HH\\:mm}–{e:HH\\:mm}", l.Subject, l.Group, l.Filled);
+                return new TeacherLessonRow(l.Id, $"{l.PairNumber} пара", $"{s:HH\\:mm}–{e:HH\\:mm}", l.Subject, l.Group, l.Filled, l.Room);
             }).ToList()
         };
         return model;
@@ -110,6 +110,7 @@ public class TeacherService
 
         var model = new JournalViewModel
         {
+            Options = options.Select(o => new JournalLesson(o.Id, o.Group, o.Subject, o.Date, o.PairNumber)).ToList(),
             Lessons = options.Select(o => new SelectOption(o.Id.ToString(),
                 $"{o.Date:d MMM} · {o.PairNumber} пара · {o.Group} · {o.Subject}")).ToList()
         };
@@ -124,7 +125,7 @@ public class TeacherService
             .Where(l => l.Id == selected && l.TeachingAssignment.TeacherId == tid)
             .Select(l => new
             {
-                l.Id, l.Date, l.PairNumber, l.TeachingAssignment.GroupId,
+                l.Id, l.Date, l.PairNumber, l.Type, l.TeachingAssignment.GroupId,
                 Subject = l.TeachingAssignment.Subject.Name,
                 Group = l.TeachingAssignment.Group.Name
             }).FirstOrDefaultAsync();
@@ -139,6 +140,7 @@ public class TeacherService
             .ToDictionaryAsync(g => g.StudentId, g => new { g.Value, g.Comment });
 
         model.LessonId = lesson.Id;
+        model.LessonTypeName = Ui.LessonName(lesson.Type);
         model.Subtitle = $"{lesson.Subject} · {lesson.Group} · {lesson.PairNumber} пара, {lesson.Date:d MMMM}";
         model.Rows = students.Select(s =>
         {
@@ -231,7 +233,7 @@ public class TeacherService
 
         var a = await _db.TeachingAssignments.AsNoTracking()
             .Where(x => x.Id == selected && x.TeacherId == tid)
-            .Select(x => new { x.Id, x.GroupId, Group = x.Group.Name, Subject = x.Subject.Name, x.Semester }).FirstOrDefaultAsync();
+            .Select(x => new { x.Id, x.GroupId, x.SubjectId, Group = x.Group.Name, Subject = x.Subject.Name, x.Semester }).FirstOrDefaultAsync();
         if (a is null) return null;
 
         var students = await _db.Students.AsNoTracking().Where(s => s.GroupId == a.GroupId)
@@ -243,7 +245,10 @@ public class TeacherService
             .Select(x => new { x.StudentId, x.Status }).ToListAsync();
 
         model.AssignmentId = a.Id;
-        model.Subtitle = $"{a.Subject} · {a.Group} · {a.Semester} семестр";
+        model.GroupId = a.GroupId;
+        model.SubjectId = a.SubjectId;
+        model.Choices = options.Select(o => { var p = o.Label.Split(" · ", 2); return (int.Parse(o.Value), p[0], p[1]); }).ToList();
+        model.Subtitle = $"{a.Subject} · {a.Group} · {(a.Semester == 1 ? "осенний" : "весенний")} семестр";
         model.GroupAverage = Avg(grades.Select(g => g.Value));
         model.GroupAttendance = att.Count == 0 ? null
             : Math.Round(att.Count(x => x.Status is AttendanceStatus.Present or AttendanceStatus.Late) * 100m / att.Count, 1);
@@ -261,7 +266,8 @@ public class TeacherService
                 _ => ("Неудовл.", "danger")
             };
             var abs = att.Count(x => x.StudentId == s.Id && x.Status is AttendanceStatus.Absent or AttendanceStatus.ExcusedAbsent);
-            return new StatementRow($"{s.LastName} {s.FirstName}", my, avg, abs, result, tone);
+            var excused = att.Count(x => x.StudentId == s.Id && x.Status == AttendanceStatus.ExcusedAbsent);
+            return new StatementRow($"{s.LastName} {s.FirstName}", my, avg, abs, excused, result, tone);
         }).ToList();
         return model;
     }
@@ -272,110 +278,7 @@ public class TeacherService
     {
         var tid = await TeacherIdAsync(userId);
         if (tid is null) return null;
-        return await _schedule.BuildAsync(_db.Lessons.Where(l => l.TeachingAssignment.TeacherId == tid), week, true);
+        return await _schedule.BuildAsync(_db.Lessons.Where(l => l.TeachingAssignment.TeacherId == tid), week, ScheduleDetails.Group);
     }
 
-    // ------------------------------------------------------------------ Отчёты
-
-    public async Task<ReportsViewModel?> GetReportsAsync(string userId, string? type, int? assignmentId)
-    {
-        var tid = await TeacherIdAsync(userId);
-        if (tid is null) return null;
-        var options = await AssignmentOptionsAsync(tid.Value);
-        return new ReportsViewModel
-        {
-            Type = type is "attendance" or "journal" ? type : "grades",
-            AssignmentId = assignmentId ?? (options.Count > 0 ? int.Parse(options[0].Value) : 0),
-            Assignments = options,
-            Types = new()
-            {
-                new("grades", "Ведомость успеваемости группы"),
-                new("attendance", "Посещаемость за период"),
-                new("journal", "Журнал занятий")
-            }
-        };
-    }
-
-    /// <summary>CSV с разделителем «;» и BOM, чтобы Excel открыл русский текст правильно.</summary>
-    public async Task<ReportTable?> BuildReportAsync(string userId, string type, int assignmentId)
-    {
-        var tid = await TeacherIdAsync(userId);
-        if (tid is null) return null;
-        var a = await _db.TeachingAssignments.AsNoTracking()
-            .Where(x => x.Id == assignmentId && x.TeacherId == tid)
-            .Select(x => new { x.Id, x.GroupId, Group = x.Group.Name, Subject = x.Subject.Name }).FirstOrDefaultAsync();
-        if (a is null) return null;
-
-        var headers = Array.Empty<string>();
-        var rows = new List<string[]>();
-        void Line(params string?[] cells) => rows.Add(cells.Select(c => c ?? "").ToArray());
-        string title;
-
-        var students = await _db.Students.AsNoTracking().Where(s => s.GroupId == a.GroupId)
-            .OrderBy(s => s.User.LastName).ThenBy(s => s.User.FirstName)
-            .Select(s => new { s.Id, s.User.LastName, s.User.FirstName }).ToListAsync();
-
-        if (type == "journal")
-        {
-            title = "Журнал занятий";
-            headers = new[] { "Дата", "Пара", "Тип", "Тема", "Студент", "Отметка", "Оценка" };
-            var lessons = await _db.Lessons.AsNoTracking().Where(l => l.TeachingAssignmentId == a.Id)
-                .OrderBy(l => l.Date).ThenBy(l => l.PairNumber)
-                .Select(l => new
-                {
-                    l.Date, l.PairNumber, l.Type, l.Topic,
-                    Att = l.Attendances.Select(x => new { x.StudentId, x.Status }).ToList(),
-                    Gr = l.Grades.Select(x => new { x.StudentId, x.Value }).ToList()
-                }).ToListAsync();
-            foreach (var l in lessons)
-                foreach (var s in students)
-                {
-                    var m = l.Att.FirstOrDefault(x => x.StudentId == s.Id);
-                    var g = l.Gr.FirstOrDefault(x => x.StudentId == s.Id);
-                    Line(l.Date.ToString("dd.MM.yyyy"), l.PairNumber.ToString(), StudentDashboardService.LessonTypeName(l.Type),
-                        l.Topic, $"{s.LastName} {s.FirstName}", m is null ? "" : MarkName(m.Status), g?.Value.ToString());
-                }
-        }
-        else if (type == "attendance")
-        {
-            title = "Посещаемость";
-            headers = new[] { "Студент", "Всего пар", "Был", "Н", "Уваж.", "Опоздал", "Посещаемость, %" };
-            var att = await _db.Attendances.AsNoTracking().Where(x => x.Lesson.TeachingAssignmentId == a.Id)
-                .Select(x => new { x.StudentId, x.Status }).ToListAsync();
-            foreach (var s in students)
-            {
-                var my = att.Where(x => x.StudentId == s.Id).ToList();
-                var present = my.Count(x => x.Status is AttendanceStatus.Present or AttendanceStatus.Late);
-                Line($"{s.LastName} {s.FirstName}", my.Count.ToString(),
-                    my.Count(x => x.Status == AttendanceStatus.Present).ToString(),
-                    my.Count(x => x.Status == AttendanceStatus.Absent).ToString(),
-                    my.Count(x => x.Status == AttendanceStatus.ExcusedAbsent).ToString(),
-                    my.Count(x => x.Status == AttendanceStatus.Late).ToString(),
-                    my.Count == 0 ? "" : (present * 100m / my.Count).ToString("0.0", CultureInfo.CurrentCulture));
-            }
-        }
-        else
-        {
-            title = "Ведомость успеваемости";
-            headers = new[] { "Студент", "Оценки", "Средний балл" };
-            var grades = await _db.Grades.AsNoTracking().Where(g => g.Lesson.TeachingAssignmentId == a.Id)
-                .OrderBy(g => g.Lesson.Date).Select(g => new { g.StudentId, g.Value }).ToListAsync();
-            foreach (var s in students)
-            {
-                var my = grades.Where(g => g.StudentId == s.Id).Select(g => g.Value).ToList();
-                Line($"{s.LastName} {s.FirstName}", string.Join(' ', my), Avg(my)?.ToString("0.00", CultureInfo.CurrentCulture));
-            }
-        }
-
-        return new ReportTable(title, $"{a.Group} · {a.Subject}", $"{type}-{a.Group}.csv", headers, rows);
-    }
-
-    private static string MarkName(AttendanceStatus s) => s switch
-    {
-        AttendanceStatus.Present => "Был",
-        AttendanceStatus.Absent => "Н",
-        AttendanceStatus.ExcusedAbsent => "Уваж.",
-        AttendanceStatus.Late => "Опоздал",
-        _ => ""
-    };
 }

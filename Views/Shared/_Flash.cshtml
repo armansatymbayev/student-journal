@@ -6,3 +6,8 @@
 {
     <div class="alert alert-error"><i class="ph ph-warning-circle"></i><div>@failed</div></div>
 }
+
+@if (TempData["Password"] is string credentials)
+{
+    <div class="alert alert-success"><i class="ph ph-key"></i><div>Временные пароли (показываются один раз):<br /><span style="white-space: pre-line">@credentials</span></div></div>
+}

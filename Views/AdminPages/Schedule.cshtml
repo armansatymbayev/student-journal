@@ -1,91 +1,119 @@
 @model StudentScheduleViewModel
-@using StudentJournal.Services
 @{
     ViewData["Title"] = "Расписание";
     ViewData["Nav"] = "schedule";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
+    ViewData["DeleteLessons"] = true;
     Layout = "_AppLayout";
     var groups = (List<SelectOption>)ViewData["Groups"]!;
+    var teachers = (List<SelectOption>)ViewData["Teachers"]!;
     var groupId = (ViewData["GroupId"] as int?)?.ToString();
+    var teacherId = (ViewData["TeacherId"] as int?)?.ToString();
+    var assignments = (List<ScheduleAssignment>)ViewData["Edit"]!;
+    var byTeacher = teacherId is not null;
+    var options = byTeacher ? teachers : groups;
+    var current = byTeacher ? teacherId : groupId;
 }
 
-<div class="page-title">
-    <h1>Расписание</h1>
-    <p>@Model.WeekLabel</p>
+<div class="page-head">
+    <div class="page-title"><h1>Расписание</h1><p>@Model.WeekLabel</p></div>
+    <div class="page-actions">
+        <form method="post" asp-action="CopyWeek" data-confirm="Скопировать занятия этой недели на следующую?">
+            <input type="hidden" name="groupId" value="@groupId" />
+            <input type="hidden" name="week" value="@Model.Week" />
+            <button type="submit" class="btn btn-secondary"><i class="ph ph-copy"></i>Копировать неделю</button>
+        </form>
+        <button type="button" class="btn btn-primary" data-dialog-open="add-lesson"><i class="ph ph-plus"></i>Добавить занятие</button>
+    </div>
 </div>
-
-<form method="get" class="filters page-filters">
-    <label class="select-btn">
-        <i class="ph ph-users"></i>
-        <span>@(groups.FirstOrDefault(o => o.Value == groupId)?.Label ?? "Группа")</span>
-        <i class="ph ph-caret-down"></i>
-        <select name="groupId" onchange="this.form.submit()" aria-label="Группа">
-            @foreach (var o in groups) { <option value="@o.Value" selected="@(o.Value == groupId)">@o.Label</option> }
-        </select>
-    </label>
-</form>
-
-<partial name="_ScheduleBlock" model="Model" />
-
-@{
-    var edit = (ScheduleEditViewModel)ViewData["Edit"]!;
-}
-
 <partial name="_Flash" />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-pencil-simple"></i>Занятия недели <span class="count-badge">@edit.Rows.Count</span></div>
-        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-lesson"><i class="ph ph-plus"></i>Добавить занятие</button>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>Дата</th><th>Пара</th><th>Дисциплина</th><th>Преподаватель</th><th>Тип</th><th></th></tr></thead>
-                <tbody>
-                @foreach (var r in edit.Rows)
-                {
-                    <tr>
-                        <td>@r.Date</td><td class="num">@r.Pair</td><td>@r.Subject</td><td>@r.Teacher</td><td>@r.Type</td>
-                        <td class="row-actions">
-                            @if (r.CanDelete)
-                            {
-                                <form method="post" asp-action="DeleteLesson" asp-route-id="@r.Id" data-confirm="Удалить это занятие?">
-                                    <input type="hidden" name="groupId" value="@edit.GroupId" />
-                                    <input type="hidden" name="week" value="@edit.Week" />
-                                    <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
-                                </form>
-                            }
-                        </td>
-                    </tr>
-                }
-                @if (edit.Rows.Count == 0) { <tr><td colspan="6" class="empty">На этой неделе занятий нет</td></tr> }
-                </tbody>
-            </table>
-        </div>
-    </div>
-</section>
+<div class="tabs">
+    <a class="tab @(byTeacher ? "" : "active")" asp-action="Schedule" asp-route-groupId="@groupId" asp-route-week="@Model.Week">Группа</a>
+    <a class="tab @(byTeacher ? "active" : "")" asp-action="Schedule" asp-route-view="teacher" asp-route-week="@Model.Week">Преподаватель</a>
+</div>
 
-<dialog id="add-lesson" class="dialog">
-    <form method="post" asp-action="CreateLesson" class="dialog-body form">
-        <input type="hidden" name="groupId" value="@edit.GroupId" />
-        <div class="card-heading"><h1>Добавить занятие</h1><p>Для выбранной группы</p></div>
-        <div class="fields">
-            <div class="input"><label class="input-label" for="s-a">Дисциплина и преподаватель</label><div class="input-field">
-                <select id="s-a" name="assignmentId" class="plain-select">@foreach (var o in edit.Assignments) { <option value="@o.Value">@o.Label</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="s-d">Дата</label><div class="input-field">
-                <input id="s-d" name="date" type="date" value="@edit.DefaultDate" required /></div></div>
-            <div class="input"><label class="input-label" for="s-p">Пара</label><div class="input-field">
-                <select id="s-p" name="pair" class="plain-select">@for (var p = 1; p <= 6; p++) { <option value="@p">@p</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="s-type">Тип занятия</label><div class="input-field">
-                <select id="s-type" name="type" class="plain-select">@foreach (var t in Enum.GetValues<LessonType>()) { <option value="@t">@StudentDashboardService.LessonTypeName(t)</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="s-topic">Тема (необязательно)</label><div class="input-field">
-                <input id="s-topic" name="topic" maxlength="200" /></div></div>
-            <div class="input"><label class="input-label" for="s-w">Повторять недель подряд</label><div class="input-field">
-                <input id="s-w" name="weeks" type="number" min="1" max="18" value="1" /></div></div>
+<div class="page-body week">
+    <form method="get" class="week-select">
+        @if (byTeacher) { <input type="hidden" name="view" value="teacher" /> }
+        <input type="hidden" name="week" value="@Model.Week" />
+        <label class="filter">
+            @(options.FirstOrDefault(o => o.Value == current)?.Label ?? "—")<i class="ph ph-caret-down"></i>
+            <select name="@(byTeacher ? "teacherId" : "groupId")" onchange="this.form.submit()" aria-label="Выбор">
+                @foreach (var o in options) { <option value="@o.Value" selected="@(o.Value == current)">@o.Label</option> }
+            </select>
+        </label>
+    </form>
+    <partial name="_ScheduleBlock" model="Model" />
+</div>
+
+<dialog id="add-lesson" class="dialog-box">
+    <form method="post" asp-action="CreateLesson">
+        <div class="dialog-head">
+            <div><h2>Новое занятие</h2><p>Заполните данные занятия</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
         </div>
-        <div class="dialog-actions">
+        <div class="dialog-fields">
+            <label class="field"><span>Группа</span><select name="groupId" data-lesson-group>
+                @foreach (var o in groups) { <option value="@o.Value" selected="@(o.Value == groupId)">@o.Label</option> }
+            </select></label>
+            <label class="field"><span>Дисциплина</span><select name="assignmentId" data-lesson-subject required>
+                @foreach (var a in assignments) { <option value="@a.Id" data-group="@a.GroupId" data-teacher="@a.Teacher">@a.Subject</option> }
+            </select></label>
+            <label class="field"><span>Преподаватель</span><input data-lesson-teacher readonly /></label>
+            <div class="dialog-row">
+                <label class="field"><span>День</span><input type="date" name="date" required /></label>
+                <label class="field"><span>Пара</span><select name="pair">@for (var p = 1; p <= 6; p++) { <option value="@p">@p пара · @Model.PairTimes[p]</option> }</select></label>
+            </div>
+            <label class="field"><span>Аудитория</span><input name="room" maxlength="20" /></label>
+        </div>
+        <div class="dialog-foot">
             <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
-            <button type="submit" class="btn btn-primary" disabled="@(edit.Assignments.Count == 0)">Добавить</button>
+            <button type="submit" class="btn btn-primary">Добавить</button>
         </div>
     </form>
 </dialog>
+
+<dialog id="del-lesson" class="dialog-box">
+    <form method="post" id="del-lesson-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="groupId" value="@groupId" />
+        <input type="hidden" name="week" value="@Model.Week" />
+        <div class="dialog-head"><div><h2>Удалить занятие?</h2><p data-label></p></div></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-danger">Удалить</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    (function () {
+        var group = document.querySelector('[data-lesson-group]');
+        var subject = document.querySelector('[data-lesson-subject]');
+        var teacher = document.querySelector('[data-lesson-teacher]');
+        var all = Array.prototype.slice.call(subject.options);
+        function show() {
+            subject.innerHTML = '';
+            all.filter(function (o) { return o.getAttribute('data-group') === group.value; })
+               .forEach(function (o) { subject.add(o); });
+            name();
+        }
+        function name() {
+            var o = subject.options[subject.selectedIndex];
+            teacher.value = o ? o.getAttribute('data-teacher') : 'Нагрузка не назначена';
+        }
+        group.addEventListener('change', show);
+        subject.addEventListener('change', name);
+        show();
+        document.addEventListener('click', function (e) {
+            var chip = e.target.closest('[data-lesson]');
+            if (!chip) return;
+            var f = document.getElementById('del-lesson-form');
+            f.action = '/admin/schedule/' + chip.getAttribute('data-lesson') + '/delete';
+            f.querySelector('[data-label]').textContent = chip.getAttribute('data-label');
+            document.getElementById('del-lesson').showModal();
+        });
+    })();
+</script>

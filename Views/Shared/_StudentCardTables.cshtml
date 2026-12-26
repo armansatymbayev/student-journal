@@ -1,0 +1,66 @@
+@model StudentJournal.Services.StudentCard
+@using StudentJournal.Models
+<div class="tabs">
+    <button type="button" class="tab active" data-tab="grades">Успеваемость</button>
+    <button type="button" class="tab" data-tab="marks">Посещаемость</button>
+    <button type="button" class="tab" data-tab="docs">Документы</button>
+</div>
+<div class="page-body" data-tab-panel="grades">
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Дисциплина</th><th>Преподаватель</th><th>Оценки</th><th>Ср. балл</th><th>Пропуски</th><th>Контроль</th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Subjects)
+                {
+                    <tr>
+                        <td class="wrap">@x.Subject</td>
+                        <td><span class="person"><span class="avatar-sm">@Ui.Initials(x.Teacher)</span>@x.Teacher</span></td>
+                        <td class="tbl-num">@(x.Grades.Count == 0 ? "—" : string.Join(" ", x.Grades.TakeLast(8)))</td>
+                        <td class="tbl-num">@Ui.Num(x.Average)</td>
+                        <td class="tbl-num">@x.AbsentHours ч</td>
+                        <td><span class="pill pill-@Ui.ControlTone(x.Control)">@Ui.ControlName(x.Control)</span></td>
+                    </tr>
+                }
+                @if (Model.Subjects.Count == 0) { <tr><td class="empty" colspan="6">Нагрузка группы ещё не назначена</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="page-body" data-tab-panel="marks" hidden data-table data-page-size="10">
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Дата</th><th>Дисциплина</th><th>Пара</th><th>Отметка</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model.Marks.Where(m => m.Status != AttendanceStatus.Present))
+                {
+                    <tr data-row>
+                        <td class="tbl-num">@m.Date.ToString("dd.MM.yyyy")</td>
+                        <td class="wrap">@m.Subject</td>
+                        <td>@m.Pair</td>
+                        <td>
+                            @if (m.Status == AttendanceStatus.Late) { <span class="pill pill-warning">Опоздал</span> }
+                            else if (m.Status == AttendanceStatus.ExcusedAbsent) { <span class="pill pill-primary">Уваж.</span> }
+                            else { <span class="pill pill-danger">Н</span> }
+                        </td>
+                    </tr>
+                }
+                <tr data-none hidden><td class="empty" colspan="4">Пропусков и опозданий нет</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <partial name="_TableFoot" />
+</div>
+<div class="page-body" data-tab-panel="docs" hidden>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Документ</th><th>Дата</th><th>Дисциплина</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model.Marks.Where(m => !string.IsNullOrEmpty(m.Document)))
+                {
+                    <tr><td>@m.Document</td><td class="tbl-num">@m.Date.ToString("dd.MM.yyyy")</td><td class="wrap">@m.Subject</td></tr>
+                }
+                @if (!Model.Marks.Any(m => !string.IsNullOrEmpty(m.Document))) { <tr><td class="empty" colspan="3">Документов пока нет</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

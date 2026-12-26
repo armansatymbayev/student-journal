@@ -1,21 +1,28 @@
-@model CuratorGroupViewModel
+@model AdminRiskViewModel
 @{
     ViewData["Title"] = "Зона риска";
     ViewData["Nav"] = "risk";
+    ViewData["Flush"] = true;
+    ViewData["NoTopbar"] = true;
+    ViewData["Curator"] = true;
     Layout = "_AppLayout";
-    var risk = Model.Rows.Where(r => r.AtRisk || r.Warning).OrderByDescending(r => r.AtRisk).ThenByDescending(r => r.AbsencePercent).ToList();
+    var month = DateOnly.ParseExact(Model.Month + "-01", "yyyy-MM-dd");
 }
 
-<div class="page-title">
-    <h1>Зона риска</h1>
-    <p>@Model.GroupName · студенты, которым нужно внимание куратора</p>
+<div class="page-head">
+    <div class="page-title"><h1>Зона риска</h1><p>@Ui.Count(Model.Rows.Count, "студент", "студента", "студентов") вашей группы @ViewData["GroupName"]</p></div>
+    <div class="page-actions">
+        <label class="btn btn-secondary month-btn">@AnalyticsService.MonthNames[month.Month - 1] @month.Year
+            <input type="month" value="@Model.Month" aria-label="Месяц" onchange="location.href='/curator/risk?month=' + this.value" />
+        </label>
+        <a class="btn btn-primary" asp-action="RiskExport" asp-route-month="@Model.Month">Экспорт</a>
+    </div>
 </div>
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-warning"></i>Студенты <span class="count-badge">@risk.Count</span></div>
-    </div>
-    <div class="block-body">
-        <partial name="_RiskTable" model="risk" view-data='new ViewDataDictionary(ViewData) { { "StudentController", "Curator" } }' />
-    </div>
-</section>
+<div class="page-body">
+<div class="notice">
+    <span>Пороги: пропуски &gt; @Model.Settings.MaxAbsencePercent.ToString("0")% · средний балл &lt; @Model.Settings.MinAverageGrade.ToString("0.0") · неудовлетворительных &gt; @Model.Settings.MaxUnsatisfactoryGrades</span>
+</div>
+</div>
+
+<partial name="_RiskList" model="Model" />

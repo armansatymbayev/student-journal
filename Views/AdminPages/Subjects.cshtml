@@ -1,57 +1,101 @@
-@model List<AdminSubjectRow>
+@model AdminSubjectsViewModel
 @{
     ViewData["Title"] = "Дисциплины";
     ViewData["Nav"] = "subjects";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
 }
 
-<div class="page-title">
-    <h1>Дисциплины</h1>
-    <p>Справочник учебных дисциплин</p>
+<div class="page-head">
+    <div class="page-title"><h1>Дисциплины</h1><p>@Ui.Count(Model.Rows.Count(r => !r.Archived), "дисциплина", "дисциплины", "дисциплин")</p></div>
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary" data-dialog-open="import"><i class="ph ph-upload-simple"></i>Импорт из Excel</button>
+        <button type="button" class="btn btn-primary" data-dialog-open="subject" data-new-subject><i class="ph ph-plus"></i>Добавить дисциплину</button>
+    </div>
 </div>
-
 <partial name="_Flash" />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-book-open"></i>Дисциплины <span class="count-badge">@Model.Count</span></div>
-        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-subject"><i class="ph ph-plus"></i>Добавить дисциплину</button>
+<div class="page-body" data-table>
+    <div class="toolbar">
+        <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по названию или коду..." /></label>
+        <div class="filters">
+            <label class="filter">Специальность<i class="ph ph-caret-down"></i><select data-filter="spec" aria-label="Специальность"><option value="">Все</option></select></label>
+            <label class="filter">Тип контроля<i class="ph ph-caret-down"></i><select data-filter="control" aria-label="Тип контроля"><option value="">Все</option></select></label>
+            <label class="check"><input type="checkbox" data-archived />Показать архивные</label>
+        </div>
     </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>Название</th><th>Часов</th><th>Преподавателей</th><th></th></tr></thead>
-                <tbody>
-                @foreach (var s in Model)
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Дисциплина</th><th>Код</th><th>Специальность</th><th>Контроль</th><th>Часы</th><th>Преподаватель</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Rows)
                 {
-                    <tr>
-                        <td>@s.Name</td>
-                        <td class="num">@(s.TotalHours?.ToString() ?? "—")</td>
-                        <td class="num">@s.Teachers</td>
-                        <td class="row-actions">
-                            <form method="post" asp-action="DeleteSubject" asp-route-id="@s.Id" data-confirm="Удалить дисциплину «@s.Name»?">
-                                <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
-                            </form>
-                        </td>
+                    <tr data-row @(s.Archived ? "data-old" : "") data-spec="@s.Specialty" data-control="@Ui.ControlName(s.Control)"
+                        data-dialog-open="subject" data-edit="@s.Id" data-name="@s.Name" data-code="@s.Code" data-hours="@s.TotalHours"
+                        data-specialty="@s.Specialty" data-type="@((int)s.Control)" data-teacher="@s.TeacherId">
+                        <td class="wrap">@s.Name</td>
+                        <td>@(s.Code ?? "—")</td>
+                        <td class="wrap">@(s.Specialty ?? "—")</td>
+                        <td><span class="pill pill-@Ui.ControlTone(s.Control)">@Ui.ControlName(s.Control)</span></td>
+                        <td class="tbl-num">@(s.TotalHours?.ToString() ?? "—")</td>
+                        <td>@if (s.Teacher == "—") { <text>—</text> } else { <span class="person"><span class="avatar-sm">@Ui.Initials(s.Teacher)</span>@s.Teacher</span> }</td>
                     </tr>
                 }
-                @if (Model.Count == 0) { <tr><td colspan="4" class="empty">Дисциплин нет</td></tr> }
-                </tbody>
-            </table>
-        </div>
+                <tr data-none hidden><td class="empty" colspan="6">Дисциплины не найдены</td></tr>
+            </tbody>
+        </table>
     </div>
-</section>
+    <partial name="_TableFoot" />
+</div>
 
-<dialog id="add-subject" class="dialog">
-    <form method="post" asp-action="CreateSubject" class="dialog-body form">
-        <div class="card-heading"><h1>Новая дисциплина</h1><p>Название и объём часов</p></div>
-        <div class="fields">
-            <div class="input"><label class="input-label" for="s-name">Название</label><div class="input-field"><input id="s-name" name="name" required maxlength="150" /></div></div>
-            <div class="input"><label class="input-label" for="s-hours">Всего часов</label><div class="input-field"><input id="s-hours" name="hours" type="number" min="1" max="2000" /></div></div>
+<dialog id="subject" class="dialog-box">
+    <form method="post" asp-action="CreateSubject" id="subject-form">
+        <input type="hidden" name="id" />
+        <div class="dialog-head">
+            <div><h2 data-title>Новая дисциплина</h2><p>Заполните карточку дисциплины</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
         </div>
-        <div class="dialog-actions">
+        <div class="dialog-fields">
+            <label class="field"><span>Название</span><input name="name" required maxlength="200" /></label>
+            <div class="dialog-row">
+                <label class="field"><span>Код</span><input name="code" maxlength="20" placeholder="ПМ.03" /></label>
+                <label class="field"><span>Часы</span><input type="number" name="hours" min="1" /></label>
+            </div>
+            <label class="field"><span>Специальность</span><select name="specialty"><option value="">—</option>@foreach (var sp in Model.Specialties) { <option value="@sp">@sp</option> }</select></label>
+            <label class="field"><span>Тип контроля</span><select name="control"><option value="0">Экзамен</option><option value="1">Зачёт</option><option value="2">Диф. зачёт</option></select></label>
+            <label class="field"><span>Преподаватель</span><select name="teacherId"><option value="">Не выбран</option>@foreach (var t in Model.Teachers) { <option value="@t.Value">@t.Label</option> }</select></label>
+        </div>
+        <div class="dialog-foot">
+            <button type="submit" class="btn btn-secondary" data-row-action="archive" formnovalidate hidden>В архив</button>
+            <button type="submit" class="btn btn-secondary" data-row-action="delete" formnovalidate hidden>Удалить</button>
             <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
-            <button type="submit" class="btn btn-primary">Добавить</button>
+            <button type="submit" class="btn btn-primary" data-submit>Добавить</button>
         </div>
     </form>
 </dialog>
+<partial name="_ImportDialog" model='("subjects", "Импорт дисциплин")' />
+
+<script>
+    // клик по строке открывает ту же форму для изменения
+    document.addEventListener('click', function (e) {
+        var src = e.target.closest('[data-dialog-open="subject"]');
+        if (!src) return;
+        var f = document.getElementById('subject-form'), edit = src.hasAttribute('data-edit');
+        f.reset();
+        var get = function (n) { return src.getAttribute('data-' + n) || ''; };
+        f.elements.id.value = edit ? get('edit') : '';
+        if (edit) {
+            f.elements.name.value = get('name'); f.elements.code.value = get('code'); f.elements.hours.value = get('hours');
+            f.elements.specialty.value = get('specialty'); f.elements.control.value = get('type'); f.elements.teacherId.value = get('teacher');
+        }
+        f.querySelector('[data-title]').textContent = edit ? 'Дисциплина' : 'Новая дисциплина';
+        f.querySelector('[data-submit]').textContent = edit ? 'Сохранить' : 'Добавить';
+        f.querySelectorAll('[data-row-action]').forEach(function (b) {
+            b.hidden = !edit;
+            b.formAction = '/admin/subjects/' + get('edit') + '/' + b.getAttribute('data-row-action');
+        });
+        var archive = f.querySelector('[data-row-action="archive"]');
+        archive.textContent = src.hasAttribute('data-old') ? 'Из архива' : 'В архив';
+    });
+</script>

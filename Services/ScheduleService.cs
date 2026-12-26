@@ -5,7 +5,10 @@ using StudentJournal.ViewModels;
 
 namespace StudentJournal.Services;
 
-/// <summary>Недельная сетка расписания для любого набора занятий.</summary>
+/// <summary>Подпись под названием дисциплины в сетке расписания.</summary>
+public enum ScheduleDetails { Teacher, Group }
+
+/// <summary>Недельное расписание (Пн–Сб) для любого набора занятий.</summary>
 public class ScheduleService
 {
     private readonly AppDbContext _db;
@@ -14,8 +17,7 @@ public class ScheduleService
     private static readonly string[] DaysShort = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
     private static readonly string[] DaysLong = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота" };
 
-    /// <param name="showGroup">true — в подписи занятия указывать группу (для преподавателя и администратора).</param>
-    public async Task<StudentScheduleViewModel> BuildAsync(IQueryable<Lesson> source, int? week, bool showGroup)
+    public async Task<StudentScheduleViewModel> BuildAsync(IQueryable<Lesson> source, int? week, ScheduleDetails kind)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var offset = Math.Clamp(week ?? 0, -20, 20);
@@ -27,7 +29,8 @@ public class ScheduleService
             .OrderBy(l => l.Date).ThenBy(l => l.PairNumber)
             .Select(l => new
             {
-                l.Date, l.PairNumber, l.Type,
+                l.Id, l.Date, l.PairNumber, l.Room,
+                Marked = l.Grades.Any() || l.Attendances.Any(),
                 Subject = l.TeachingAssignment.Subject.Name,
                 Group = l.TeachingAssignment.Group.Name,
                 TLast = l.TeachingAssignment.Teacher.User.LastName,
@@ -35,21 +38,26 @@ public class ScheduleService
                 TMiddle = l.TeachingAssignment.Teacher.User.MiddleName
             }).ToListAsync();
 
+        // пять пар, как на макете; шестая появляется, только если она занята
+        var pairs = lessons.Any(l => l.PairNumber > 5) ? 6 : 5;
+
         var model = new StudentScheduleViewModel
         {
             Week = offset,
-            WeekLabel = $"{monday:d MMMM} — {saturday:d MMMM}",
-            Pairs = Enumerable.Range(1, 6).ToList(),
+            WeekLabel = monday.Month == saturday.Month
+                ? $"{monday.Day}–{saturday:d MMMM yyyy}"
+                : $"{monday:d MMMM} – {saturday:d MMMM yyyy}",
+            Pairs = Enumerable.Range(1, pairs).ToList(),
             PairTimes = StudentDashboardService.Bells.ToDictionary(
                 b => b.Key, b => $"{b.Value.Start:HH\\:mm}–{b.Value.End:HH\\:mm}")
         };
 
-        for (int i = 0; i < 6; i++)
+        for (var i = 0; i < 6; i++)
         {
             var date = monday.AddDays(i);
             var day = new ScheduleDay
             {
-                Short = $"{DaysShort[i]}, {date.Day}",
+                Short = $"{DaysShort[i]} {date.Day}",
                 Long = $"{DaysLong[i]}, {date:d MMMM}",
                 IsToday = date == today
             };
@@ -57,11 +65,9 @@ public class ScheduleService
             {
                 if (!day.ByPair.TryGetValue(l.PairNumber, out var list))
                     day.ByPair[l.PairNumber] = list = new List<ScheduleLesson>();
-                var type = StudentDashboardService.LessonTypeName(l.Type);
-                var details = showGroup
-                    ? $"{l.Group} · {type}"
-                    : $"{AnalyticsService.ShortName(l.TLast, l.TFirst, l.TMiddle)} · {type}";
-                list.Add(new ScheduleLesson(l.Subject, details));
+                var who = kind == ScheduleDetails.Group ? l.Group : AnalyticsService.ShortName(l.TLast, l.TFirst, l.TMiddle);
+                var details = string.IsNullOrEmpty(l.Room) ? who : $"{who} · ауд. {l.Room}";
+                list.Add(new ScheduleLesson(l.Subject, details, l.Id, !l.Marked));
             }
             model.Days.Add(day);
         }

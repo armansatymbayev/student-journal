@@ -1,0 +1,27 @@
+@model StudentJournal.Services.StudentCard
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["Nav"] = "groups";
+    ViewData["Flush"] = true;
+    ViewData["CrumbText"] = "Группы / " + Model.Group;
+    ViewData["CrumbUrl"] = Url.Action("Group", new { id = Model.GroupId });
+    Layout = "_AppLayout";
+}
+
+<div class="page-head">
+    <div class="page-title"><h1>@Model.Name</h1><p>@Model.Group · Студент · Куратор @Model.Curator</p></div>
+    <div class="page-actions">
+        <form method="post" asp-action="ResetUserPassword" asp-route-id="@Model.UserId" data-confirm="Сбросить пароль студента @Model.Name?">
+            <button type="submit" class="btn btn-secondary"><i class="ph ph-key"></i>Сбросить пароль</button>
+        </form>
+        <a class="btn btn-primary" asp-action="EditUser" asp-route-id="@Model.UserId"><i class="ph ph-pencil-simple"></i>Редактировать</a>
+    </div>
+</div>
+<partial name="_Flash" />
+
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("star", "Средний балл", Ui.Num(Model.Average), "за текущий семестр", false),
+    ("check-square", "Посещаемость", Ui.Percent(Model.Attendance), "за текущий месяц", false),
+    ("calendar-x", "Пропуски", Model.AbsentHours + " ч", "из них " + Model.UnexcusedHours + " без уважительной", Model.AtRisk) }' />
+
+<partial name="_StudentCardTables" model="Model" />

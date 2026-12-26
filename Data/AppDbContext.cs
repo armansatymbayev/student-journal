@@ -44,6 +44,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         {
             e.HasIndex(s => s.UserId).IsUnique();
             e.Property(s => s.RecordBookNumber).HasMaxLength(30);
+            e.Property(s => s.CuratorComment).HasMaxLength(1000);
             e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(s => s.Group).WithMany(g => g.Students).HasForeignKey(s => s.GroupId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -52,12 +53,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         {
             e.HasIndex(t => t.UserId).IsUnique();
             e.Property(t => t.Position).HasMaxLength(100);
+            e.Property(t => t.Department).HasMaxLength(150);
             e.HasOne(t => t.User).WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Subject>(e =>
         {
             e.Property(s => s.Name).HasMaxLength(200).IsRequired();
+            e.Property(s => s.Code).HasMaxLength(20);
+            e.Property(s => s.Specialty).HasMaxLength(200);
             e.HasIndex(s => s.Name).IsUnique();
         });
 
@@ -73,6 +77,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         b.Entity<Lesson>(e =>
         {
             e.Property(l => l.Topic).HasMaxLength(300);
+            e.Property(l => l.Room).HasMaxLength(20);
             e.HasIndex(l => new { l.TeachingAssignmentId, l.Date, l.PairNumber }).IsUnique();
             e.HasOne(l => l.TeachingAssignment).WithMany(a => a.Lessons).HasForeignKey(l => l.TeachingAssignmentId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -88,6 +93,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         b.Entity<Attendance>(e =>
         {
+            e.Property(a => a.Document).HasMaxLength(100);
             e.HasIndex(a => new { a.LessonId, a.StudentId }).IsUnique();
             e.HasOne(a => a.Lesson).WithMany(l => l.Attendances).HasForeignKey(a => a.LessonId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(a => a.Student).WithMany(s => s.Attendances).HasForeignKey(a => a.StudentId).OnDelete(DeleteBehavior.Cascade);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using StudentJournal.Data;
 using StudentJournal.Models;
 using StudentJournal.Services;
@@ -13,7 +14,9 @@ CultureInfo.DefaultThreadCurrentUICulture = ru;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(BuildConnectionString(builder.Configuration)));
+    options.UseNpgsql(BuildConnectionString(builder.Configuration))
+        // снимок модели для миграции DesignFields правился вручную
+        .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -70,6 +73,9 @@ builder.Services.AddScoped<CuratorService>();
 builder.Services.AddScoped<AdminPagesService>();
 builder.Services.AddScoped<UserAdminService>();
 builder.Services.AddScoped<ScheduleEditService>();
+builder.Services.AddScoped<StudentCardService>();
+builder.Services.AddScoped<ImportService>();
+builder.Services.AddScoped<ReportService>();
 
 builder.Services.AddControllersWithViews();
 

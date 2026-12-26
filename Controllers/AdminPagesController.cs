@@ -18,10 +18,20 @@ public class AdminPagesController : Controller
     private readonly UserAdminService _userAdmin;
     private readonly ScheduleEditService _scheduleEdit;
 
+    private readonly StudentCardService _cards;
+    private readonly ReportService _reports;
+    private readonly ImportService _import;
+    private readonly IEmailSender _email;
+
     public AdminPagesController(AdminPagesService service, AnalyticsService analytics, UserManager<ApplicationUser> userManager,
+        StudentCardService cards, ReportService reports, ImportService import, IEmailSender email,
         UserAdminService userAdmin, ScheduleEditService scheduleEdit)
     {
         _userAdmin = userAdmin;
+        _cards = cards;
+        _reports = reports;
+        _import = import;
+        _email = email;
         _scheduleEdit = scheduleEdit;
         _service = service;
         _analytics = analytics;
@@ -40,8 +50,8 @@ public class AdminPagesController : Controller
 
     [HttpPost("groups/create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateGroup(string name, string specialty, int course, int? curatorId) =>
-        Back(nameof(Groups), await _service.CreateGroupAsync(name, specialty, course, curatorId), "Группа добавлена");
+    public async Task<IActionResult> CreateGroup(string name, string specialty, int course, int? curatorId, int? year, int? capacity) =>
+        Back(nameof(Groups), await _service.CreateGroupAsync(name, specialty, course, curatorId, year, capacity), "Группа добавлена");
 
     [HttpPost("groups/{id:int}/delete")]
     [ValidateAntiForgeryToken]
@@ -55,6 +65,39 @@ public class AdminPagesController : Controller
         return model is null ? NotFound() : View(model);
     }
 
+    [HttpGet("students/{id:int}")]
+    public async Task<IActionResult> Student(int id)
+    {
+        var model = await _cards.GetAsync(id);
+        return model is null ? NotFound() : View(model);
+    }
+
+    // ---- Импорт из Excel
+
+    [HttpGet("import/{kind}")]
+    public IActionResult ImportTemplate(string kind) =>
+        ImportService.Templates.TryGetValue(kind, out var header)
+            ? File(Xlsx.Write(new[] { header }), Xlsx.ContentType, $"{kind}.xlsx")
+            : NotFound();
+
+    [HttpPost("import/{kind}")]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(2_000_000)]
+    public async Task<IActionResult> Import(string kind, IFormFile? file, bool skipErrors)
+    {
+        if (!ImportService.Templates.ContainsKey(kind)) return NotFound();
+        if (file is null || file.Length == 0) TempData["Error"] = "Выберите файл";
+        else
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await _import.ImportAsync(kind, stream, skipErrors);
+            if (result.Added > 0) TempData["Saved"] = $"Загружено строк: {result.Added}";
+            if (result.Errors.Count > 0) TempData["Error"] = string.Join("; ", result.Errors.Take(5));
+            if (result.Passwords.Count > 0) TempData["Password"] = string.Join("\n", result.Passwords.Take(50));
+        }
+        return RedirectToAction(kind == "students" ? nameof(Groups) : kind == "teachers" ? nameof(Teachers) : kind == "subjects" ? nameof(Subjects) : nameof(Load));
+    }
+
     // ---- Преподаватели
     [HttpGet("teachers")]
     public async Task<IActionResult> Teachers() => View(await _service.GetTeachersAsync());
@@ -65,8 +108,15 @@ public class AdminPagesController : Controller
 
     [HttpPost("subjects/create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateSubject(string name, int? hours) =>
-        Back(nameof(Subjects), await _service.CreateSubjectAsync(name, hours), "Дисциплина добавлена");
+    public async Task<IActionResult> CreateSubject(int? id, string name, string? code, int? hours, string? specialty,
+        ControlType control, int? teacherId) =>
+        Back(nameof(Subjects), await _service.SaveSubjectAsync(id, name, code, hours, specialty, control, teacherId),
+            id is null ? "Дисциплина добавлена" : "Изменения сохранены");
+
+    [HttpPost("subjects/{id:int}/archive")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ArchiveSubject(int id) =>
+        Back(nameof(Subjects), await _service.ArchiveSubjectAsync(id), "Готово");
 
     [HttpPost("subjects/{id:int}/delete")]
     [ValidateAntiForgeryToken]
@@ -79,8 +129,8 @@ public class AdminPagesController : Controller
 
     [HttpPost("load/create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateLoad(int teacherId, int subjectId, int groupId, int semester) =>
-        Back(nameof(Load), await _service.CreateAssignmentAsync(teacherId, subjectId, groupId, semester), "Нагрузка назначена");
+    public async Task<IActionResult> CreateLoad(int teacherId, int subjectId, int groupId, int semester, LessonType type, int? hours) =>
+        Back(nameof(Load), await _service.CreateAssignmentAsync(teacherId, subjectId, groupId, semester, type, hours), "Нагрузка назначена");
 
     [HttpPost("load/{id:int}/delete")]
     [ValidateAntiForgeryToken]
@@ -89,27 +139,43 @@ public class AdminPagesController : Controller
 
     // ---- Расписание
     [HttpGet("schedule")]
-    public async Task<IActionResult> Schedule(int? groupId, int? week)
+    public async Task<IActionResult> Schedule(int? groupId, int? week, string? view, int? teacherId)
     {
-        var (schedule, groups, selected) = await _service.GetScheduleAsync(groupId, week);
-        schedule.PrevUrl = Url.Action(nameof(Schedule), new { groupId = selected, week = schedule.Week - 1 })!;
-        schedule.TodayUrl = Url.Action(nameof(Schedule), new { groupId = selected, week = 0 })!;
-        schedule.NextUrl = Url.Action(nameof(Schedule), new { groupId = selected, week = schedule.Week + 1 })!;
+        var teachers = await _service.TeacherOptionsAsync();
+        var byTeacher = view == "teacher";
+        if (byTeacher) teacherId ??= int.TryParse(teachers.FirstOrDefault()?.Value, out var first) ? first : null;
+        else teacherId = null;
+
+        var (schedule, groups, selected) = await _service.GetScheduleAsync(groupId, teacherId, week);
+        string Link(int w) => Url.Action(nameof(Schedule), new { groupId = selected, week = w, view, teacherId })!;
+        schedule.PrevUrl = Link(schedule.Week - 1);
+        schedule.TodayUrl = Link(0);
+        schedule.NextUrl = Link(schedule.Week + 1);
         ViewData["Groups"] = groups;
         ViewData["GroupId"] = selected;
-        ViewData["Edit"] = await _scheduleEdit.GetAsync(selected, schedule.Week);
+        ViewData["Teachers"] = teachers;
+        ViewData["TeacherId"] = teacherId;
+        ViewData["Edit"] = await _scheduleEdit.GetAsync();
         return View(schedule);
     }
 
     [HttpPost("schedule/create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateLesson(int groupId, int assignmentId, DateOnly date, int pair,
-        LessonType type, string? topic, int weeks = 1)
+    public async Task<IActionResult> CreateLesson(int groupId, int assignmentId, DateOnly date, int pair, string? room)
     {
-        var (error, message) = await _scheduleEdit.CreateAsync(assignmentId, date, pair, type, topic, weeks);
+        var (error, message) = await _scheduleEdit.CreateAsync(assignmentId, date, pair, room);
         if (error is null) TempData["Saved"] = message; else TempData["Error"] = error;
         var week = date == default ? 0 : ScheduleEditService.WeekOf(date);
         return RedirectToAction(nameof(Schedule), new { groupId, week });
+    }
+
+    [HttpPost("schedule/copy")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CopyWeek(int groupId, int week)
+    {
+        var (error, message) = await _scheduleEdit.CopyWeekAsync(groupId, week);
+        if (error is null) TempData["Saved"] = message; else TempData["Error"] = error;
+        return RedirectToAction(nameof(Schedule), new { groupId, week = error is null ? week + 1 : week });
     }
 
     [HttpPost("schedule/{id:int}/delete")]
@@ -123,21 +189,41 @@ public class AdminPagesController : Controller
 
     // ---- Отчёты
     [HttpGet("reports")]
-    public IActionResult Reports() => View();
-
-    [HttpGet("reports/groups.csv")]
-    public async Task<IActionResult> GroupsReport()
+    public async Task<IActionResult> Reports(ReportQuery query)
     {
-        var table = await _service.BuildGroupsReportAsync();
-        return File(table.ToCsv(), "text/csv; charset=utf-8", table.FileName);
+        var page = await _reports.BuildAsync(query, null);
+        return View(page);
     }
 
-    [HttpGet("reports/groups")]
-    public async Task<IActionResult> GroupsPrint() => View("ReportPrint", await _service.BuildGroupsReportAsync());
+    [HttpGet("reports/download")]
+    public async Task<IActionResult> Download(ReportQuery query)
+    {
+        var page = await _reports.BuildAsync(query, null);
+        var table = page.Table;
+        return query.Format switch
+        {
+            "pdf" => View("ReportPrint", table),
+            "csv" => File(table.ToCsv(), "text/csv; charset=utf-8", table.FileName),
+            _ => File(Xlsx.Write(table.Rows.Prepend(table.Headers)), Xlsx.ContentType,
+                Path.ChangeExtension(table.FileName, ".xlsx"))
+        };
+    }
 
     // ---- Зона риска
     [HttpGet("risk")]
     public async Task<IActionResult> Risk(string? month, int? groupId) => View(await _service.GetRiskAsync(month, groupId));
+
+    [HttpGet("risk/export")]
+    public async Task<IActionResult> RiskExport(string? month, int? groupId)
+    {
+        var model = await _service.GetRiskAsync(month, groupId);
+        var rows = model.Rows.Select(r => new[]
+        {
+            r.FullName, r.Group, r.AbsencePercent.ToString("0.0"), Ui.Num(r.Average), r.Unsatisfactory.ToString(), r.Reason,
+            string.Join(", ", model.Problems.GetValueOrDefault(r.Id) ?? new List<string>())
+        }).Prepend(new[] { "Студент", "Группа", "Пропуски, %", "Ср. балл", "Неуд.", "Причина", "Проблемные дисциплины" });
+        return File(Xlsx.Write(rows), Xlsx.ContentType, $"risk-{model.Month}.xlsx");
+    }
 
     // ---- Пользователи
     [HttpGet("users")]
@@ -149,16 +235,32 @@ public class AdminPagesController : Controller
 
     [HttpPost("users/create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateUser(UserInput input)
+    public async Task<IActionResult> CreateUser(UserInput input, int? returnGroup, string? returnTo)
     {
         var (error, password) = await _userAdmin.CreateAsync(input);
         if (error is null)
         {
             TempData["Saved"] = "Пользователь добавлен";
             TempData["Password"] = $"{input.Email?.Trim()} — {password}";
+            if (input.Invite) await InviteAsync(input.Email!.Trim(), password!);
         }
         else TempData["Error"] = error;
-        return RedirectToAction(nameof(Users));
+        if (returnGroup is { } g) return RedirectToAction(nameof(Group), new { id = g });
+        return RedirectToAction(returnTo == "teachers" ? nameof(Teachers) : nameof(Users));
+    }
+
+    private async Task InviteAsync(string email, string password)
+    {
+        try
+        {
+            var link = Url.Action("Login", "Account", null, Request.Scheme);
+            await _email.SendAsync(email, "Доступ к электронному журналу КЖПТК",
+                $"<p>Для вас создана учётная запись.</p><p>Логин: {email}<br>Временный пароль: <b>{password}</b></p><p><a href=\"{link}\">Войти в журнал</a></p>");
+        }
+        catch (Exception)
+        {
+            TempData["Error"] = "Учётная запись создана, но письмо отправить не удалось";
+        }
     }
 
     [HttpGet("users/{id}/edit")]
@@ -215,6 +317,23 @@ public class AdminPagesController : Controller
             MinAverageGrade = s.MinAverageGrade,
             MaxUnsatisfactoryGrades = s.MaxUnsatisfactoryGrades
         });
+    }
+
+    [HttpGet("thresholds/preview")]
+    public async Task<IActionResult> ThresholdsPreview(ThresholdsInput input)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        var current = await _analytics.RiskIdsAsync(await _analytics.GetSettingsAsync());
+        var next = await _analytics.RiskIdsAsync(new RiskSettings
+        {
+            MaxAbsencePercent = input.MaxAbsencePercent,
+            MinAverageGrade = input.MinAverageGrade,
+            MaxUnsatisfactoryGrades = input.MaxUnsatisfactoryGrades
+        });
+        var changed = new HashSet<int>(current);
+        changed.SymmetricExceptWith(next);
+        var groups = await _service.GroupNamesOfAsync(changed);
+        return Json(new { count = next.Count, diff = next.Count - current.Count, groups });
     }
 
     [HttpPost("thresholds")]

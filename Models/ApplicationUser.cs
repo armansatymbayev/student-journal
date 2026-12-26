@@ -11,6 +11,12 @@ public class ApplicationUser : IdentityUser
 
     /// <summary>Отключённый пользователь не может войти в систему.</summary>
     public bool IsActive { get; set; } = true;
+    public DateTime? LastLoginAt { get; set; }
+
+    // Настройки уведомлений (страница «Профиль»)
+    public bool NotifyLessons { get; set; } = true;
+    public bool NotifyGrades { get; set; } = true;
+    public bool NotifyAbsences { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

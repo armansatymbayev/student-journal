@@ -29,6 +29,19 @@ public class StudentPagesController : Controller
         return model is null ? Forbid() : View(model);
     }
 
+    [HttpGet("grades/export")]
+    public async Task<IActionResult> GradesExport(string? semester)
+    {
+        var model = await _service.GetGradesAsync(UserId, semester, null, null);
+        if (model is null) return Forbid();
+        var rows = model.Rows.Select(r => new[]
+        {
+            r.Subject, r.Teacher, string.Join(" ", r.Grades), Ui.Num(r.Average),
+            (r.Absences + r.ExcusedAbsences).ToString(), Ui.ControlName(r.Control)
+        }).Prepend(new[] { "Дисциплина", "Преподаватель", "Оценки", "Ср. балл", "Пропуски", "Форма контроля" });
+        return File(Xlsx.Write(rows), Xlsx.ContentType, "grades.xlsx");
+    }
+
     [HttpGet("grades/{subjectId:int}")]
     public async Task<IActionResult> Subject(int subjectId)
     {
@@ -59,6 +72,23 @@ public class StudentPagesController : Controller
     {
         var model = await _service.GetProfileAsync(UserId);
         return model is null ? Forbid() : View(model);
+    }
+
+    [HttpPost("profile")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(ProfileInput input)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Forbid();
+        if (!ModelState.IsValid) return RedirectToAction(nameof(Profile));
+
+        user.PhoneNumber = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
+        user.NotifyLessons = input.NotifyLessons;
+        user.NotifyGrades = input.NotifyGrades;
+        user.NotifyAbsences = input.NotifyAbsences;
+        await _userManager.UpdateAsync(user);
+        TempData["Saved"] = "Изменения сохранены";
+        return RedirectToAction(nameof(Profile));
     }
 
     [HttpPost("profile/password")]

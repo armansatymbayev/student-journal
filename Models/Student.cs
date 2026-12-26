@@ -12,6 +12,9 @@ public class Student
 
     /// <summary>Номер зачётной книжки.</summary>
     public string? RecordBookNumber { get; set; }
+    public DateOnly? EnrolledAt { get; set; }
+    public string? CuratorComment { get; set; }
+    public DateTime? CuratorTakenAt { get; set; }
 
     public ICollection<Grade> Grades { get; set; } = new List<Grade>();
     public ICollection<Attendance> Attendances { get; set; } = new List<Attendance>();

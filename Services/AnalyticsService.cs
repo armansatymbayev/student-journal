@@ -38,6 +38,38 @@ public class AnalyticsService
 
     private static bool IsPresent(AttendanceStatus s) => s is AttendanceStatus.Present or AttendanceStatus.Late;
 
+    /// <summary>Дисциплины, по которым у студента пропуски выше порога или средний балл ниже порога.</summary>
+    public async Task<Dictionary<int, List<string>>> ProblemSubjectsAsync(IReadOnlyCollection<int> studentIds, DateOnly from, DateOnly to)
+    {
+        var settings = await GetSettingsAsync();
+        var ids = studentIds.ToList();
+        var att = await _db.Attendances.AsNoTracking()
+            .Where(a => ids.Contains(a.StudentId) && a.Lesson.Date >= from && a.Lesson.Date <= to)
+            .Select(a => new { a.StudentId, a.Status, Subject = a.Lesson.TeachingAssignment.Subject.Name }).ToListAsync();
+        var grades = await _db.Grades.AsNoTracking()
+            .Where(g => ids.Contains(g.StudentId) && g.Lesson.Date >= from && g.Lesson.Date <= to)
+            .Select(g => new { g.StudentId, g.Value, Subject = g.Lesson.TeachingAssignment.Subject.Name }).ToListAsync();
+
+        var absent = att.GroupBy(a => (a.StudentId, a.Subject))
+            .Where(g => g.Count(x => x.Status == AttendanceStatus.Absent) * 100m / g.Count() > settings.MaxAbsencePercent)
+            .Select(g => g.Key);
+        var low = grades.GroupBy(g => (g.StudentId, g.Subject))
+            .Where(g => (decimal)g.Average(x => x.Value) < settings.MinAverageGrade)
+            .Select(g => g.Key);
+
+        return absent.Union(low).GroupBy(k => k.StudentId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Subject).OrderBy(x => x).ToList());
+    }
+
+    /// <summary>Кто окажется в зоне риска за текущий месяц при заданных порогах.</summary>
+    public async Task<HashSet<int>> RiskIdsAsync(RiskSettings settings)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var month = new DateOnly(today.Year, today.Month, 1);
+        var stats = await LoadStatsAsync(month, month.AddMonths(1).AddDays(-1), null);
+        return stats.Where(s => IsAtRisk(s.Value, settings)).Select(s => s.Key).ToHashSet();
+    }
+
     /// <summary>Количество студентов в зоне риска за текущий месяц (для бейджа в сайдбаре).</summary>
     public async Task<int> GetRiskCountAsync()
     {

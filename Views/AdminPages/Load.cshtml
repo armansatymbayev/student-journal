@@ -2,60 +2,103 @@
 @{
     ViewData["Title"] = "Нагрузка";
     ViewData["Nav"] = "load";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
+    var today = DateTime.Today;
+    var year = today.Month >= 9 ? today.Year : today.Year - 1;
+    var semester = today.Month >= 9 ? "Осенний" : "Весенний";
 }
 
-<div class="page-title">
-    <h1>Нагрузка</h1>
-    <p>Кто какую дисциплину ведёт в каких группах</p>
+<div class="page-head">
+    <div class="page-title"><h1>Нагрузка</h1><p>@semester семестр @year/@((year + 1) % 100)</p></div>
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary" data-dialog-open="import"><i class="ph ph-upload-simple"></i>Импорт из Excel</button>
+        <button type="button" class="btn btn-primary" data-dialog-open="add-load"><i class="ph ph-plus"></i>Назначить нагрузку</button>
+    </div>
 </div>
-
 <partial name="_Flash" />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-bag-simple"></i>Нагрузка <span class="count-badge">@Model.Rows.Count</span></div>
-        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="add-load"><i class="ph ph-plus"></i>Назначить</button>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>Преподаватель</th><th>Дисциплина</th><th>Группа</th><th>Период</th><th></th></tr></thead>
+<div class="tabs">
+    <button type="button" class="tab active" data-tab="teachers">По преподавателям</button>
+    <button type="button" class="tab" data-tab="groups">По группам</button>
+</div>
+
+@foreach (var tab in new[] { "teachers", "groups" })
+{
+    var rows = tab == "teachers" ? Model.Rows.OrderBy(r => r.Teacher).ThenBy(r => r.Subject) : Model.Rows.OrderBy(r => r.Group).ThenBy(r => r.Subject);
+    <div class="page-body" data-tab-panel="@tab" data-table hidden="@(tab != "teachers")">
+        <div class="toolbar">
+            <div class="filters">
+                <label class="filter">Преподаватель<i class="ph ph-caret-down"></i><select data-filter="teacher" aria-label="Преподаватель"><option value="">Все</option></select></label>
+                <label class="filter">Группа<i class="ph ph-caret-down"></i><select data-filter="group" aria-label="Группа"><option value="">Все</option></select></label>
+                <label class="filter">Дисциплина<i class="ph ph-caret-down"></i><select data-filter="subject" aria-label="Дисциплина"><option value="">Все</option></select></label>
+            </div>
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Преподаватель</th><th>Дисциплина</th><th>Группа</th><th>Вид занятий</th><th>Часы</th></tr></thead>
                 <tbody>
-                @foreach (var r in Model.Rows)
-                {
-                    <tr>
-                        <td>@r.Teacher</td><td>@r.Subject</td><td>@r.Group</td><td>@r.Period</td>
-                        <td class="row-actions">
-                            <form method="post" asp-action="DeleteLoad" asp-route-id="@r.Id" data-confirm="Удалить эту запись нагрузки?">
-                                <button type="submit" class="icon-btn" aria-label="Удалить"><i class="ph ph-trash"></i></button>
-                            </form>
-                        </td>
-                    </tr>
-                }
-                @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="empty">Нагрузка не назначена</td></tr> }
+                    @foreach (var r in rows)
+                    {
+                        <tr data-row data-teacher="@r.Teacher" data-group="@r.Group" data-subject="@r.Subject" data-dialog-open="del-load" data-load="@r.Id"
+                            data-label="@r.Teacher — @r.Subject, @r.Group">
+                            <td><span class="person"><span class="avatar-sm">@Ui.Initials(r.Teacher)</span>@r.Teacher</span></td>
+                            <td class="wrap">@r.Subject</td>
+                            <td>@r.Group</td>
+                            <td><span class="pill pill-@(r.Type == LessonType.Lecture ? "primary" : "success")">@Ui.LessonName(r.Type)</span></td>
+                            <td class="tbl-num">@(r.Hours?.ToString() ?? "—")</td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="5">Нагрузка не найдена</td></tr>
                 </tbody>
             </table>
         </div>
+        <partial name="_TableFoot" />
     </div>
-</section>
+}
 
-<dialog id="add-load" class="dialog">
-    <form method="post" asp-action="CreateLoad" class="dialog-body form">
-        <div class="card-heading"><h1>Назначить нагрузку</h1><p>Текущий учебный год</p></div>
-        <div class="fields">
-            <div class="input"><label class="input-label" for="l-t">Преподаватель</label><div class="input-field">
-                <select id="l-t" name="teacherId" class="plain-select">@foreach (var o in Model.Teachers) { <option value="@o.Value">@o.Label</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="l-s">Дисциплина</label><div class="input-field">
-                <select id="l-s" name="subjectId" class="plain-select">@foreach (var o in Model.Subjects) { <option value="@o.Value">@o.Label</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="l-g">Группа</label><div class="input-field">
-                <select id="l-g" name="groupId" class="plain-select">@foreach (var o in Model.Groups) { <option value="@o.Value">@o.Label</option> }</select></div></div>
-            <div class="input"><label class="input-label" for="l-sem">Семестр</label><div class="input-field">
-                <select id="l-sem" name="semester" class="plain-select"><option value="1">1</option><option value="2">2</option></select></div></div>
+<dialog id="add-load" class="dialog-box">
+    <form method="post" asp-action="CreateLoad">
+        <div class="dialog-head">
+            <div><h2>Назначить нагрузку</h2><p>Преподаватель, дисциплина и группа</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
         </div>
-        <div class="dialog-actions">
+        <div class="dialog-fields">
+            <label class="field"><span>Преподаватель</span><select name="teacherId" required>@foreach (var o in Model.Teachers) { <option value="@o.Value">@o.Label</option> }</select></label>
+            <label class="field"><span>Дисциплина</span><select name="subjectId" required>@foreach (var o in Model.Subjects) { <option value="@o.Value">@o.Label</option> }</select></label>
+            <label class="field"><span>Группа</span><select name="groupId" required>@foreach (var o in Model.Groups) { <option value="@o.Value">@o.Label</option> }</select></label>
+            <div class="dialog-row">
+                <label class="field"><span>Вид занятий</span><select name="type"><option value="0">Лекция</option><option value="1">Практика</option></select></label>
+                <label class="field"><span>Часы</span><input type="number" name="hours" min="1" /></label>
+            </div>
+            <label class="field"><span>Семестр</span><select name="semester"><option value="1" selected="@(today.Month >= 9)">1 семестр</option><option value="2" selected="@(today.Month < 9)">2 семестр</option></select></label>
+        </div>
+        <div class="dialog-foot">
             <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
             <button type="submit" class="btn btn-primary">Назначить</button>
         </div>
     </form>
 </dialog>
+
+<dialog id="del-load" class="dialog-box">
+    <form method="post" id="del-load-form">
+        @Html.AntiForgeryToken()
+        <div class="dialog-head"><div><h2>Удалить нагрузку?</h2><p data-label></p></div></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-danger">Удалить</button>
+        </div>
+    </form>
+</dialog>
+<partial name="_ImportDialog" model='("load", "Импорт нагрузки")' />
+
+<script>
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('tr[data-load]');
+        if (!row) return;
+        var f = document.getElementById('del-load-form');
+        f.action = '/admin/load/' + row.getAttribute('data-load') + '/delete';
+        f.querySelector('[data-label]').textContent = row.getAttribute('data-label');
+    });
+</script>

@@ -12,8 +12,6 @@ public class StudentPagesService
     private readonly AppDbContext _db;
     public StudentPagesService(AppDbContext db) => _db = db;
 
-    private static readonly string[] DaysShort = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
-    private static readonly string[] DaysLong = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота" };
 
     private record Me(int Id, int GroupId, string GroupName);
 
@@ -34,7 +32,6 @@ public class StudentPagesService
         return m10 == 1 ? one : m10 is >= 2 and <= 4 ? few : many;
     }
 
-    private static string ControlName(bool hasExam) => hasExam ? "Экзамен" : "Зачёт";
 
     // ---------------------------------------------------------------- Оценки
 
@@ -49,7 +46,7 @@ public class StudentPagesService
             {
                 a.Id, a.Semester, a.SubjectId, Subject = a.Subject.Name,
                 TLast = a.Teacher.User.LastName, TFirst = a.Teacher.User.FirstName, TMiddle = a.Teacher.User.MiddleName,
-                HasExam = a.Lessons.Any(l => l.Type == LessonType.Exam)
+                a.Subject.ControlType
             }).ToListAsync();
 
         var semesters = assignments.Select(a => a.Semester).Distinct().OrderBy(x => x).ToList();
@@ -67,9 +64,9 @@ public class StudentPagesService
         var rows = new List<SubjectGradeRow>();
         foreach (var a in assignments.Where(x => x.Semester == selected).OrderBy(x => x.Subject))
         {
-            var ctrl = ControlName(a.HasExam);
-            if (control == "exam" && !a.HasExam) continue;
-            if (control == "credit" && a.HasExam) continue;
+            if (control == "exam" && a.ControlType != ControlType.Exam) continue;
+            if (control == "credit" && a.ControlType != ControlType.Credit) continue;
+            if (control == "diff" && a.ControlType != ControlType.DiffCredit) continue;
             if (query.Length > 0 && !a.Subject.Contains(query, StringComparison.CurrentCultureIgnoreCase)) continue;
 
             var my = grades.Where(g => g.TeachingAssignmentId == a.Id).OrderBy(g => g.Date).Select(g => g.Value).ToList();
@@ -77,13 +74,14 @@ public class StudentPagesService
             rows.Add(new SubjectGradeRow(
                 a.SubjectId, a.Subject, AnalyticsService.ShortName(a.TLast, a.TFirst, a.TMiddle), my, Avg(my),
                 abs.Count(x => x.Status == AttendanceStatus.Absent),
-                abs.Count(x => x.Status == AttendanceStatus.ExcusedAbsent), ctrl));
+                abs.Count(x => x.Status == AttendanceStatus.ExcusedAbsent), a.ControlType));
         }
 
         var all = rows.SelectMany(r => r.Grades).ToList();
         return new StudentGradesViewModel
         {
-            Subtitle = $"Группа {me.GroupName} · {selected} семестр",
+            Subtitle = $"{(selected == 2 ? "Весенний" : "Осенний")} семестр {AnalyticsService.AcademicYearStart(DateOnly.FromDateTime(DateTime.Today)).Year}/{(AnalyticsService.AcademicYearStart(DateOnly.FromDateTime(DateTime.Today)).Year + 1) % 100:00}",
+            GroupId = me.GroupId,
             AverageGrade = Avg(all),
             SubjectCount = rows.Count,
             Unsatisfactory = all.Count(v => v == 2),
@@ -93,7 +91,7 @@ public class StudentPagesService
             Semesters = semesters.Select(x => new SelectOption(x.ToString(), $"{x} семестр")).ToList(),
             Controls = new()
             {
-                new("", "Все виды контроля"), new("exam", "Экзамен"), new("credit", "Зачёт")
+                new("", "Все виды контроля"), new("exam", "Экзамен"), new("credit", "Зачёт"), new("diff", "Диф. зачёт")
             },
             Rows = rows
         };
@@ -109,7 +107,7 @@ public class StudentPagesService
             .OrderByDescending(a => a.Semester)
             .Select(a => new
             {
-                a.Id, Subject = a.Subject.Name,
+                a.Id, Subject = a.Subject.Name, a.Subject.ControlType, a.Semester,
                 TLast = a.Teacher.User.LastName, TFirst = a.Teacher.User.FirstName, TMiddle = a.Teacher.User.MiddleName
             }).FirstOrDefaultAsync();
         if (assignment is null) return null;
@@ -127,7 +125,8 @@ public class StudentPagesService
         {
             SubjectId = subjectId,
             Subject = assignment.Subject,
-            Subtitle = AnalyticsService.ShortName(assignment.TLast, assignment.TFirst, assignment.TMiddle),
+            Subtitle = $"{AnalyticsService.ShortName(assignment.TLast, assignment.TFirst, assignment.TMiddle)} · {Ui.ControlName(assignment.ControlType)} · {(assignment.Semester == 2 ? "весенний" : "осенний")} семестр",
+            GroupName = me.GroupName,
             Average = Avg(entries.Select(e => e.Value)),
             Absences = marks.Count(m => m == AttendanceStatus.Absent),
             ExcusedAbsences = marks.Count(m => m == AttendanceStatus.ExcusedAbsent),
@@ -159,7 +158,7 @@ public class StudentPagesService
             .OrderByDescending(a => a.Lesson.Date).ThenBy(a => a.Lesson.PairNumber)
             .Select(a => new
             {
-                a.Status, a.Lesson.Date, a.Lesson.PairNumber,
+                a.Status, a.Document, a.Lesson.Date, a.Lesson.PairNumber,
                 SubjectId = a.Lesson.TeachingAssignment.SubjectId,
                 Subject = a.Lesson.TeachingAssignment.Subject.Name
             }).ToListAsync();
@@ -179,8 +178,8 @@ public class StudentPagesService
         (string Mark, string Tone) Describe(AttendanceStatus s) => s switch
         {
             AttendanceStatus.Absent => ("Н", "danger"),
-            AttendanceStatus.ExcusedAbsent => ("Уваж.", "neutral"),
-            AttendanceStatus.Late => ("Опоздал", "warning"),
+            AttendanceStatus.ExcusedAbsent => ("Н", "warning"),
+            AttendanceStatus.Late => ("О", "primary"),
             _ => ("Был", "success")
         };
 
@@ -214,7 +213,8 @@ public class StudentPagesService
                 var (m, tone) = Describe(r.Status);
                 return new AbsenceRow(r.Date.ToString("d MMMM, ddd", CultureInfo.CurrentCulture), r.Subject,
                     $"{r.PairNumber} пара", m, tone,
-                    r.Status == AttendanceStatus.ExcusedAbsent ? "Уважительная причина" : "");
+                    r.Status == AttendanceStatus.ExcusedAbsent ? (string.IsNullOrEmpty(r.Document) ? "Уважительная причина" : "Справка")
+                        : r.Status == AttendanceStatus.Late ? "Опоздание" : "Без причины", r.SubjectId.ToString());
             }).ToList()
         };
     }
@@ -226,51 +226,8 @@ public class StudentPagesService
         var me = await FindAsync(userId);
         if (me is null) return null;
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var offset = Math.Clamp(week ?? 0, -20, 20);
-        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)).AddDays(offset * 7);
-        var saturday = monday.AddDays(5);
-
-        var lessons = await _db.Lessons.AsNoTracking()
-            .Where(l => l.TeachingAssignment.GroupId == me.GroupId && l.Date >= monday && l.Date <= saturday)
-            .OrderBy(l => l.Date).ThenBy(l => l.PairNumber)
-            .Select(l => new
-            {
-                l.Date, l.PairNumber, l.Type,
-                Subject = l.TeachingAssignment.Subject.Name,
-                TLast = l.TeachingAssignment.Teacher.User.LastName,
-                TFirst = l.TeachingAssignment.Teacher.User.FirstName,
-                TMiddle = l.TeachingAssignment.Teacher.User.MiddleName
-            }).ToListAsync();
-
-        var model = new StudentScheduleViewModel
-        {
-            Week = offset,
-            WeekLabel = $"{monday:d MMMM} — {saturday:d MMMM}",
-            Pairs = Enumerable.Range(1, 6).ToList(),
-            PairTimes = StudentDashboardService.Bells.ToDictionary(
-                b => b.Key, b => $"{b.Value.Start:HH\\:mm}–{b.Value.End:HH\\:mm}")
-        };
-
-        for (int i = 0; i < 6; i++)
-        {
-            var date = monday.AddDays(i);
-            var day = new ScheduleDay
-            {
-                Short = $"{DaysShort[i]}, {date.Day}",
-                Long = $"{DaysLong[i]}, {date:d MMMM}",
-                IsToday = date == today
-            };
-            foreach (var l in lessons.Where(x => x.Date == date))
-            {
-                if (!day.ByPair.TryGetValue(l.PairNumber, out var list))
-                    day.ByPair[l.PairNumber] = list = new List<ScheduleLesson>();
-                list.Add(new ScheduleLesson(l.Subject,
-                    $"{AnalyticsService.ShortName(l.TLast, l.TFirst, l.TMiddle)} · {StudentDashboardService.LessonTypeName(l.Type)}"));
-            }
-            model.Days.Add(day);
-        }
-        return model;
+        return await new ScheduleService(_db).BuildAsync(
+            _db.Lessons.Where(l => l.TeachingAssignment.GroupId == me.GroupId), week, ScheduleDetails.Teacher);
     }
 
     // --------------------------------------------------------------- Профиль
@@ -280,11 +237,8 @@ public class StudentPagesService
         var s = await _db.Students.AsNoTracking().Where(x => x.UserId == userId)
             .Select(x => new
             {
-                x.User.LastName, x.User.FirstName, x.User.MiddleName, x.User.Email, x.RecordBookNumber,
-                Group = x.Group.Name, x.Group.Specialty, x.Group.Course,
-                CLast = x.Group.Curator == null ? null : x.Group.Curator.User.LastName,
-                CFirst = x.Group.Curator == null ? null : x.Group.Curator.User.FirstName,
-                CMiddle = x.Group.Curator == null ? null : x.Group.Curator.User.MiddleName
+                x.User.LastName, x.User.FirstName, x.User.MiddleName, x.User.Email, x.User.PhoneNumber,
+                x.User.NotifyLessons, x.User.NotifyGrades, x.User.NotifyAbsences, Group = x.Group.Name
             }).FirstOrDefaultAsync();
         if (s is null) return null;
 
@@ -292,11 +246,11 @@ public class StudentPagesService
         {
             FullName = string.Join(' ', new[] { s.LastName, s.FirstName, s.MiddleName }.Where(p => !string.IsNullOrWhiteSpace(p))),
             Group = s.Group,
-            Specialty = s.Specialty,
-            Course = s.Course,
             Email = s.Email ?? "",
-            RecordBook = string.IsNullOrWhiteSpace(s.RecordBookNumber) ? "—" : s.RecordBookNumber!,
-            Curator = s.CLast == null ? "—" : AnalyticsService.ShortName(s.CLast, s.CFirst!, s.CMiddle)
+            Phone = s.PhoneNumber ?? "",
+            NotifyLessons = s.NotifyLessons,
+            NotifyGrades = s.NotifyGrades,
+            NotifyAbsences = s.NotifyAbsences
         };
     }
 }

@@ -2,30 +2,74 @@
 @{
     ViewData["Title"] = "Преподаватели";
     ViewData["Nav"] = "teachers";
+    ViewData["NoTopbar"] = true;
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
 }
 
-<div class="page-title">
-    <h1>Преподаватели</h1>
-    <p>Состав и учебная нагрузка</p>
-</div>
-
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-chalkboard-simple"></i>Преподаватели <span class="count-badge">@Model.Count</span></div>
+<div class="page-head">
+    <div class="page-title"><h1>Преподаватели</h1><p>@Ui.Count(Model.Count, "преподаватель", "преподавателя", "преподавателей")</p></div>
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary" data-dialog-open="import"><i class="ph ph-upload-simple"></i>Импорт из Excel</button>
+        <button type="button" class="btn btn-primary" data-dialog-open="add-teacher"><i class="ph ph-plus"></i>Добавить преподавателя</button>
     </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead><tr><th>ФИО</th><th>Должность</th><th>Почта</th><th>Групп</th><th>Часов</th></tr></thead>
-                <tbody>
-                @foreach (var t in Model)
-                {
-                    <tr><td>@t.FullName</td><td>@t.Position</td><td>@t.Email</td><td class="num">@t.Groups</td><td class="num">@t.Hours</td></tr>
-                }
-                @if (Model.Count == 0) { <tr><td colspan="5" class="empty">Преподавателей нет</td></tr> }
-                </tbody>
-            </table>
+</div>
+<partial name="_Flash" />
+
+<div class="page-body" data-table>
+    <div class="toolbar">
+        <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по ФИО..." /></label>
+        <div class="filters">
+            <label class="filter">Дисциплина<i class="ph ph-caret-down"></i><select data-filter="subject" aria-label="Дисциплина"><option value="">Все</option></select></label>
+            <label class="filter">Кафедра<i class="ph ph-caret-down"></i><select data-filter="dep" aria-label="Кафедра"><option value="">Все</option></select></label>
         </div>
     </div>
-</section>
+    <div class="tcard">
+        <table class="tbl">
+            <thead><tr><th>Преподаватель</th><th>Кафедра</th><th>Дисциплины</th><th>Нагрузка</th><th>Куратор</th><th>Статус</th></tr></thead>
+            <tbody>
+                @foreach (var t in Model)
+                {
+                    <tr data-row data-href="@Url.Action("EditUser", new { id = t.UserId })" data-subject="@string.Join('|', t.Subjects)" data-dep="@t.Department">
+                        <td><a class="person" asp-action="EditUser" asp-route-id="@t.UserId"><span class="avatar-sm">@Ui.Initials(t.FullName)</span>@t.FullName</a></td>
+                        <td>@t.Department</td>
+                        <td class="wrap"><span class="chips">@if (t.Subjects.Count == 0) { <text>—</text> } @foreach (var s in t.Subjects) { <span class="pill pill-neutral">@s</span> }</span></td>
+                        <td class="tbl-num">@(t.Hours > 0 ? t.Hours + " ч/нед" : "—")</td>
+                        <td>@t.Curates</td>
+                        <td><span class="pill pill-@(t.OnLeave ? "warning" : "success")">@(t.OnLeave ? "В отпуске" : "Активен")</span></td>
+                    </tr>
+                }
+                <tr data-none hidden><td class="empty" colspan="6">Преподаватели не найдены</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <partial name="_TableFoot" />
+</div>
+
+<dialog id="add-teacher" class="dialog-box">
+    <form method="post" asp-action="CreateUser">
+        <input type="hidden" name="Role" value="Teacher" />
+        <input type="hidden" name="returnTo" value="teachers" />
+        <div class="dialog-head">
+            <div><h2>Новый преподаватель</h2><p>Логин и временный пароль придут на почту</p></div>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Закрыть"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="dialog-fields">
+            <div class="dialog-row">
+                <label class="field"><span>Фамилия</span><input name="LastName" required /></label>
+                <label class="field"><span>Имя</span><input name="FirstName" required /></label>
+            </div>
+            <label class="field"><span>Отчество</span><input name="MiddleName" placeholder="Необязательно" /></label>
+            <label class="field"><span>E-mail</span><input type="email" name="Email" required /></label>
+            <label class="field"><span>Телефон</span><input type="tel" name="Phone" placeholder="+7 (___) ___-__-__" /></label>
+            <label class="field"><span>Отделение</span><input name="Department" list="departments" />
+                <datalist id="departments">@foreach (var d in Model.Select(t => t.Department).Where(d => d != "—").Distinct()) { <option value="@d"></option> }</datalist></label>
+            <label class="check"><input type="checkbox" name="Invite" value="true" checked />Отправить приглашение на почту</label>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Отмена</button>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+        </div>
+    </form>
+</dialog>
+<partial name="_ImportDialog" model='("teachers", "Импорт преподавателей")' />

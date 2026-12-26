@@ -16,10 +16,10 @@ public class StudentDashboardService
     {
         [1] = (new(8, 30), new(10, 0)),
         [2] = (new(10, 10), new(11, 40)),
-        [3] = (new(12, 10), new(13, 40)),
-        [4] = (new(13, 50), new(15, 20)),
-        [5] = (new(15, 30), new(17, 0)),
-        [6] = (new(17, 10), new(18, 40)),
+        [3] = (new(12, 20), new(13, 50)),
+        [4] = (new(14, 0), new(15, 30)),
+        [5] = (new(15, 40), new(17, 10)),
+        [6] = (new(17, 20), new(18, 50)),
     };
 
     private static readonly string[] MonthsDative =
@@ -74,7 +74,7 @@ public class StudentDashboardService
             .OrderBy(l => l.PairNumber)
             .Select(l => new
             {
-                l.PairNumber, l.Type, l.Topic,
+                l.PairNumber, l.Type, l.Topic, l.Room,
                 Subject = l.TeachingAssignment.Subject.Name,
                 TLast = l.TeachingAssignment.Teacher.User.LastName,
                 TFirst = l.TeachingAssignment.Teacher.User.FirstName,
@@ -97,7 +97,7 @@ public class StudentDashboardService
                 AttendanceStatus.ExcusedAbsent => ("Уваж.", "neutral"),
                 _ => ("–", "neutral")
             };
-            var meta = $"{AnalyticsService.ShortName(l.TLast, l.TFirst, l.TMiddle)} · {LessonTypeName(l.Type)}";
+            var meta = $"{AnalyticsService.ShortName(l.TLast, l.TFirst, l.TMiddle)} · {LessonTypeName(l.Type)}" + (string.IsNullOrEmpty(l.Room) ? "" : $" · ауд. {l.Room}");
             return new TodayLesson($"{l.PairNumber} пара", $"{start:HH\\:mm}–{end:HH\\:mm}", l.Subject, meta, status, tone);
         }).ToList();
 
@@ -147,6 +147,7 @@ public class StudentDashboardService
 
         return new StudentHomeViewModel
         {
+            StudentId = student.Id,
             Greeting = $"{greeting}, {student.FirstName}",
             Subtitle = $"{student.GroupName} · {AnalyticsService.MonthNames[today.Month - 1]} {today.Year}",
             MonthLower = AnalyticsService.MonthNames[today.Month - 1].ToLower(),

@@ -2,100 +2,53 @@
 @{
     ViewData["Title"] = "Посещаемость";
     ViewData["Nav"] = "attendance";
+    ViewData["Flush"] = true;
     Layout = "_AppLayout";
+    var year = Model.Month.Length >= 4 ? Model.Month[..4] : "";
 }
 
-<div class="page-title">
-    <h1>Посещаемость</h1>
-    <p>Пропуски и опоздания за @Model.MonthLower</p>
+<div class="page-head">
+    <div class="page-title"><h1>Посещаемость</h1><p>@Model.MonthLabel @year</p></div>
+    <div class="page-actions">
+        <label class="btn btn-secondary month-btn">@Model.MonthLabel @year
+            <input type="month" value="@Model.Month" aria-label="Месяц" onchange="location.href='/student/attendance?month=' + this.value" />
+        </label>
+    </div>
 </div>
 
-<section class="stats stats-3">
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-check-circle"></i>Посещаемость</div>
-        <div class="stat-body">
-            <div class="stat-value">@(Model.Percent.HasValue ? Model.Percent.Value.ToString("0.0") + "%" : "—")</div>
-            <div class="stat-caption">за @Model.MonthLower</div>
-        </div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-calendar-x"></i>Пропуски</div>
-        <div class="stat-body">
-            <div class="stat-value">@Model.Absences</div>
-            <div class="stat-caption">@(Model.ExcusedAbsences > 0 ? $"ещё {Model.ExcusedAbsences} по уважительной причине" : "без уважительной причины")</div>
-        </div>
-    </div>
-    <div class="stat">
-        <div class="stat-head"><i class="ph ph-clock-countdown"></i>Опоздания</div>
-        <div class="stat-body">
-            <div class="stat-value">@Model.Late</div>
-            <div class="stat-caption">за @Model.MonthLower</div>
-        </div>
-    </div>
-</section>
+<partial name="_Stats" model='new (string, string, string, string, bool)[] {
+    ("check-square", "Посещаемость", Ui.Percent(Model.Percent), "за " + Model.MonthLower, false),
+    ("calendar-x", "Пропусков", (Model.Absences + Model.ExcusedAbsences).ToString(), "за " + Model.MonthLower, Model.Absences > 0),
+    ("check-circle", "По уважительной", Model.ExcusedAbsences.ToString(), "со справкой", false),
+    ("clock", "Опозданий", Model.Late.ToString(), "за " + Model.MonthLower, false) }' />
 
-<section class="block">
-    <div class="block-head">
-        <div class="panel-title"><i class="ph ph-check-square"></i>Пропуски и опоздания <span class="count-badge">@Model.Rows.Count</span></div>
-        <form method="get" class="filters">
-            <label class="select-btn">
-                <i class="ph ph-calendar-blank"></i>
-                <span>@Model.MonthLabel</span>
-                <i class="ph ph-caret-down"></i>
-                <select name="month" onchange="this.form.submit()" aria-label="Месяц">
-                    @foreach (var o in Model.Months)
-                    {
-                        <option value="@o.Value" selected="@(o.Value == Model.Month)">@o.Label</option>
-                    }
-                </select>
-            </label>
-            <label class="select-btn">
-                <i class="ph ph-book-open"></i>
-                <span>@(Model.Subjects.FirstOrDefault(o => o.Value == (Model.SubjectId?.ToString() ?? ""))?.Label ?? "Все дисциплины")</span>
-                <i class="ph ph-caret-down"></i>
-                <select name="subjectId" onchange="this.form.submit()" aria-label="Дисциплина">
-                    @foreach (var o in Model.Subjects)
-                    {
-                        <option value="@o.Value" selected="@(o.Value == (Model.SubjectId?.ToString() ?? ""))">@o.Label</option>
-                    }
-                </select>
-            </label>
-            <label class="select-btn">
-                <i class="ph ph-funnel"></i>
-                <span>@Model.Marks.First(o => o.Value == Model.Mark).Label</span>
-                <i class="ph ph-caret-down"></i>
-                <select name="mark" onchange="this.form.submit()" aria-label="Отметка">
-                    @foreach (var o in Model.Marks)
-                    {
-                        <option value="@o.Value" selected="@(o.Value == Model.Mark)">@o.Label</option>
-                    }
-                </select>
-            </label>
-        </form>
-    </div>
-    <div class="block-body">
-        <div class="table-wrap table-scroll">
-            <table class="table">
-                <thead>
-                    <tr><th>Дата</th><th>Дисциплина</th><th>Пара</th><th>Отметка</th><th>Причина</th></tr>
-                </thead>
+<div class="page-body" data-table>
+    <div class="tbox">
+        <div class="toolbar">
+            <label class="search"><i class="ph ph-magnifying-glass"></i><input type="search" data-search placeholder="Поиск по дисциплине..." /></label>
+            <div class="filters">
+                <label class="filter">Дисциплина<i class="ph ph-caret-down"></i><select data-filter="subject" aria-label="Дисциплина"><option value="">Все</option></select></label>
+                <label class="filter">Отметка<i class="ph ph-caret-down"></i><select data-filter="mark" aria-label="Отметка"><option value="">Все</option></select></label>
+            </div>
+        </div>
+        <div class="tcard">
+            <table class="tbl">
+                <thead><tr><th>Дата</th><th>Дисциплина</th><th>Пара</th><th>Отметка</th><th>Причина</th></tr></thead>
                 <tbody>
-                @foreach (var r in Model.Rows)
-                {
-                    <tr>
-                        <td>@r.Date</td>
-                        <td>@r.Subject</td>
-                        <td>@r.Pair</td>
-                        <td><span class="pill pill-@r.Tone">@r.Mark</span></td>
-                        <td>@(string.IsNullOrEmpty(r.Reason) ? "—" : r.Reason)</td>
-                    </tr>
-                }
-                @if (Model.Rows.Count == 0)
-                {
-                    <tr><td colspan="5" class="empty">Пропусков и опозданий нет</td></tr>
-                }
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-row data-subject="@r.Subject" data-mark="@(r.Mark == "О" ? "Опоздание" : "Пропуск")">
+                            <td class="tbl-num">@r.Date</td>
+                            <td class="wrap">@r.Subject</td>
+                            <td>@r.Pair</td>
+                            <td><span class="pill pill-@r.Tone">@r.Mark</span></td>
+                            <td>@r.Reason</td>
+                        </tr>
+                    }
+                    <tr data-none hidden><td class="empty" colspan="5">Пропусков и опозданий нет</td></tr>
                 </tbody>
             </table>
         </div>
+        <partial name="_TableFoot" />
     </div>
-</section>
+</div>

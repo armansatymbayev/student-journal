@@ -7,6 +7,8 @@ public class Group
     public string Name { get; set; } = string.Empty;
     public string Specialty { get; set; } = string.Empty;
     public int Course { get; set; }
+    public int? EnrollmentYear { get; set; }
+    public int? Capacity { get; set; }
 
     /// <summary>Куратор группы — один из преподавателей.</summary>
     public int? CuratorId { get; set; }
