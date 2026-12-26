@@ -1093,3 +1093,39 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 @media (max-width: 600px) { .page-stats:has(> .notice) { padding: 0 var(--space-4) var(--space-4); } }
 
 dialog:focus, dialog:focus-visible { outline: 0; }
+
+/* ---------- Анимации и загрузка (Figma: Components → Motion) ---------- */
+.page-loader { position: fixed; z-index: 200; top: 0; left: 0; width: 100%; height: 3px; background: var(--bg-primary); transform-origin: left; transform: scaleX(0); opacity: 0; pointer-events: none; }
+.page-loader.is-on { opacity: 1; transform: scaleX(.92); transition: transform 8s cubic-bezier(.1, .7, .2, 1); }
+
+.btn.is-busy { position: relative; color: transparent !important; pointer-events: none; opacity: .8; }
+.btn.is-busy > * { visibility: hidden; }
+.btn.is-busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; border: 2px solid var(--text-on-primary); border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+.btn-secondary.is-busy::after { border-color: var(--text-primary); border-right-color: transparent; }
+
+/* Отдельные свойства translate / scale не мешают transform, которым элементы уже позиционируются */
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+.content > :not(dialog), .auth-main > * { animation: rise .3s ease-out backwards; }
+.content > :nth-child(2) { animation-delay: 40ms; }
+.content > :nth-child(3) { animation-delay: 80ms; }
+.content > :nth-child(4) { animation-delay: 120ms; }
+.content > :nth-child(5) { animation-delay: 160ms; }
+.content > :nth-child(n+6) { animation-delay: 200ms; }
+
+@keyframes dialog-in { from { opacity: 0; scale: .96; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes menu-in { from { opacity: 0; translate: 0 4px; } }
+dialog[open] { animation: dialog-in .18s ease-out; }
+dialog[open]::backdrop { animation: fade-in .18s ease-out; }
+.user-menu[open] .menu, .pop { animation: menu-in .15s ease-out; }
+
+@keyframes grow { from { scale: 1 0; } }
+.chart-bar { transform-origin: bottom; animation: grow .5s ease-out backwards; }
+@keyframes draw { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
+.line-chart-plot svg { animation: draw .5s ease-out backwards; }
+.lc-dot { animation: fade-in .2s ease-out .4s backwards; }
+
+@media (prefers-reduced-motion: reduce), print {
+    .content > :not(dialog), .auth-main > *, dialog[open], dialog[open]::backdrop, .user-menu[open] .menu, .pop, .chart-bar, .line-chart-plot svg, .lc-dot { animation: none; }
+    .page-loader.is-on { transition: none; }
+}

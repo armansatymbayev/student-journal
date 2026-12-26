@@ -81,6 +81,8 @@ builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<ReportService>();
 
 builder.Services.AddControllersWithViews();
+// Сжатие страниц, стилей и скриптов
+builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
 var app = builder.Build();
 
@@ -97,7 +99,19 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseStaticFiles();
+app.UseResponseCompression();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // Файлы с ?v=… меняют адрес при каждом изменении, поэтому браузер может хранить их долго
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl =
+        ctx.Context.Request.Query.ContainsKey("v") ? "public, max-age=31536000, immutable" : "public, max-age=86400"
+});
+// После изменения данных цифра «Зона риска» в меню пересчитывается заново
+app.Use(async (context, next) =>
+{
+    await next();
+    if (!HttpMethods.IsGet(context.Request.Method)) RiskBadgeCache.Clear();
+});
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();

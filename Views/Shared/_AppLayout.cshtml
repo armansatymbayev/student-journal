@@ -17,8 +17,8 @@
         : User.IsInRole(Roles.Curator) ? "Преподаватель · Куратор"
         : User.IsInRole(Roles.Teacher) ? "Преподаватель"
         : isStudent ? "Студент" : "";
-    var riskCount = isAdmin ? await Analytics.GetRiskCountAsync()
-        : (isCurator && user is not null ? await CuratorInfo.GetRiskCountAsync(user.Id) : 0);
+    var riskCount = isAdmin ? await RiskBadgeCache.GetAsync("admin", () => Analytics.GetRiskCountAsync())
+        : (isCurator && user is not null ? await RiskBadgeCache.GetAsync(user.Id, () => CuratorInfo.GetRiskCountAsync(user.Id)) : 0);
 
     var active = ViewData["Nav"] as string ?? "";
     var groups = ViewData["SidebarGroups"] as List<GroupOption>; // переключатель группы — только если страница его передала
@@ -229,6 +229,7 @@
 <script src="~/js/auth.js" asp-append-version="true"></script>
 <script src="~/js/app.js" asp-append-version="true"></script>
 <script src="~/js/controls.js" asp-append-version="true"></script>
+<script src="~/js/motion.js" asp-append-version="true"></script>
 <script>
     document.addEventListener('click', function (e) {
         var open = e.target.closest('[data-dialog-open]');
