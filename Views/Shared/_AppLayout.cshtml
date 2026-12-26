@@ -209,7 +209,7 @@
                     {
                         <a href="@ViewData["CrumbUrl"]">@crumbText</a><text> / </text>
                     }
-                    @(ViewData["Heading"] ?? ViewData["Title"])
+                    <span class="crumb-current">@(ViewData["Heading"] ?? ViewData["Title"])</span>
                 </span>
                 <label class="search">
                     <i class="ph ph-magnifying-glass"></i>
