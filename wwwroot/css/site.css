@@ -839,10 +839,7 @@ a:hover { text-decoration: underline; }
 .field input, .field select { width: 100%; height: 38px; padding: 0 var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-page); font: inherit; font-size: 16px; color: var(--text-primary); }
 .field input:focus, .field select:focus { outline: 0; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
 .check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
-.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--bg-primary); }
 .btn-danger { background: #cc3338; border-color: #cc3338; color: #fff; }
-.dropzone { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); text-align: center; color: var(--text-secondary); cursor: pointer; }
-.dropzone input { max-width: 100%; }
 
 @media (max-width: 900px) {
     .page-head { flex-direction: column; align-items: stretch; padding: var(--space-4); }
@@ -880,10 +877,11 @@ tr[data-dialog-open] { cursor: pointer; }
 .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
 .report-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--border-default); border-radius: var(--radius-lg); }
 .report-card h2 { font-size: 16px; line-height: 24px; font-weight: 500; }
-.report-type { display: flex; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-md); cursor: pointer; }
+.report-type { position: relative; display: flex; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); cursor: pointer; }
+.report-type input { position: absolute; opacity: 0; pointer-events: none; }
+.report-type:hover, .report-type.active { background: var(--bg-subtle); }
+.report-type:has(input:focus-visible) { box-shadow: var(--ring-focus); }
 .report-type > span { display: flex; flex-direction: column; gap: 2px; }
-.report-type input { accent-color: var(--bg-primary); margin: 2px 0 0; }
-.report-type.active { border-color: var(--border-focus); background: var(--bg-primary-soft); }
 .report-preview { grid-column: 1 / -1; }
 .preview-box { overflow-x: auto; min-height: 120px; display: flex; justify-content: center; align-items: center; padding: var(--space-2); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); }
 .preview-table th, .preview-table td { height: auto; padding: var(--space-2) var(--space-3); font-size: 12px; line-height: 16px; }
@@ -971,3 +969,84 @@ tr[data-dialog-open] { cursor: pointer; }
     .groups .table td[data-badge] { position: absolute; top: var(--space-4); right: var(--space-4); }
     .groups .table td[colspan] { grid-column: 1 / -1; }
 }
+
+/* =========================================================
+   Элементы управления по Figma: Checkbox, Radio, Menu,
+   DatePicker, MonthPicker, выбор файла
+   ========================================================= */
+.check input[type="checkbox"], .check input[type="radio"] {
+    appearance: none; flex-shrink: 0; display: grid; place-items: center; width: 16px; height: 16px; margin: 0; padding: 0;
+    border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--bg-surface); box-shadow: var(--shadow-xs); cursor: pointer;
+}
+.check input[type="radio"] { border-radius: var(--radius-full); }
+.check input[type="checkbox"]:checked, .check input[type="radio"]:checked { background: var(--bg-primary); border-color: var(--bg-primary); }
+.check input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; margin-top: -2px; border: solid #fff; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
+.check input[type="radio"]:checked::after { content: ""; width: 6px; height: 6px; border-radius: var(--radius-full); background: #fff; }
+.check input[type="radio"]:hover:not(:checked):not(:disabled) { border-color: var(--bg-primary); }
+.check input[type="radio"]:hover:checked:not(:disabled) { background: var(--bg-primary-hover); border-color: var(--bg-primary-hover); }
+.check input:focus-visible { outline: 0; box-shadow: var(--shadow-xs), var(--ring-focus); }
+.check input:disabled { background: var(--bg-disabled); cursor: default; }
+
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.pop {
+    position: fixed; z-index: 100; margin: 0; background: var(--bg-surface); color: var(--text-primary); text-align: left;
+    border: 1px solid var(--border-default); border-radius: var(--radius-sm); box-shadow: var(--shadow-card);
+}
+.pop button { font: inherit; letter-spacing: 0.02em; cursor: pointer; }
+.pop button:disabled { cursor: default; }
+.pop button:focus-visible { outline: 0; box-shadow: var(--ring-focus); }
+
+.pop-menu { display: flex; flex-direction: column; gap: 2px; max-width: min(360px, calc(100vw - 16px)); max-height: min(300px, calc(100vh - 16px)); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-1); }
+.pop-item { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: 36px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; font-size: 14px !important; line-height: 20px; color: var(--text-primary); text-align: left; }
+.pop-item:hover:not(:disabled), .pop-item:focus-visible { background: var(--bg-subtle); }
+.pop-item.selected { background: var(--bg-primary-soft); color: var(--text-link); }
+.pop-item i { flex-shrink: 0; font-size: 16px; }
+.pop-item:disabled { color: var(--text-disabled); }
+.pop-group { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 12px; line-height: 16px; color: var(--text-secondary); }
+
+.picker { display: flex; flex-direction: column; gap: var(--space-2); width: 302px; padding: var(--space-3); font-size: 14px; line-height: 20px; }
+.picker-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.picker-selects, .picker-arrows { display: flex; gap: var(--space-2); }
+.picker-select { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--text-primary); font-size: 14px !important; line-height: 20px; }
+.picker-select i { font-size: 16px; }
+.picker-arrow { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--bg-subtle); color: var(--text-primary); }
+.picker-select:hover, .picker-arrow:hover { background: var(--bg-muted); }
+.picker-title { border: 0; background: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 16px !important; line-height: 24px; }
+.picker-days { display: grid; grid-template-columns: repeat(7, 36px); gap: var(--space-1); }
+.picker-weekday { display: flex; align-items: center; justify-content: center; height: 24px; font-size: 12px; color: var(--text-secondary); }
+.picker-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.day, .month { display: flex; align-items: center; justify-content: center; height: 36px; padding: 0; border: 1px solid transparent; background: none; color: var(--text-primary); font-size: 14px !important; }
+.day { width: 36px; border-radius: var(--radius-full); }
+.month { border-radius: var(--radius-sm); }
+.day.other { color: var(--text-disabled); }
+.day.today { border-color: var(--bg-primary); color: var(--text-link); }
+.day:hover:not(:disabled), .month:hover:not(:disabled) { border-color: var(--bg-primary); background: var(--bg-primary-soft); }
+.day.selected, .month.selected, .day.selected:hover, .month.selected:hover { border-color: var(--bg-primary); background: var(--bg-primary); color: var(--text-on-primary); }
+.day:disabled, .month:disabled { background: var(--bg-disabled); color: var(--text-disabled); }
+
+.date-field { position: relative; display: block; min-width: 0; }
+.date-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; height: 38px; padding: 0 var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-page); box-shadow: var(--shadow-xs); font: inherit; font-size: 16px; color: var(--text-primary); cursor: pointer; }
+.date-trigger:focus-visible, .date-trigger.is-open { outline: 0; border-color: var(--border-focus); box-shadow: var(--shadow-xs), var(--ring-focus); }
+.date-trigger.empty-value { color: var(--text-secondary); }
+.date-trigger i { font-size: 16px; color: var(--icon-secondary); }
+.date-field input[type="date"] { position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.month-btn:focus-visible, .month-btn.is-open { outline: 0; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
+
+.dropzone { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80px; padding: var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--bg-subtle); text-align: center; color: var(--text-secondary); cursor: pointer; }
+.dropzone input { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.dropzone:focus-visible, .dropzone.is-drag { outline: 0; border-color: var(--border-focus); background: var(--bg-primary-soft); box-shadow: var(--ring-focus); }
+.dropzone.has-file { border-style: solid; color: var(--text-primary); }
+.dropzone.is-invalid { border-color: var(--border-danger); color: var(--text-danger); }
+
+.dialog-text { color: var(--text-secondary); }
+
+/* Select в формах — как в макете: своя стрелка вместо системной */
+.field select, select.plain-select {
+    appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23938891' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+}
+.field select:disabled { background-color: var(--bg-disabled); color: var(--text-disabled); cursor: default; }
+.field select.is-open { border-color: var(--border-focus); box-shadow: var(--ring-focus); }

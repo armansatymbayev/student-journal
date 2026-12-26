@@ -224,6 +224,7 @@
 </div>
 <script src="~/js/auth.js" asp-append-version="true"></script>
 <script src="~/js/app.js" asp-append-version="true"></script>
+<script src="~/js/controls.js" asp-append-version="true"></script>
 <script>
     document.addEventListener('click', function (e) {
         var open = e.target.closest('[data-dialog-open]');
@@ -236,10 +237,6 @@
         if (!b) return;
         var open = document.querySelector('.sidebar').classList.toggle('menu-open');
         b.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-    document.addEventListener('submit', function (e) {
-        var msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
-        if (msg && !window.confirm(msg)) e.preventDefault();
     });
 </script>
 </body>

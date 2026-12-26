@@ -153,9 +153,10 @@ document.addEventListener('input', function (e) {
     if (local) { local.value = e.target.value; local.dispatchEvent(new Event('input')); }
 });
 
-// Выбор месяца открывается по клику на всю кнопку
+// Телефон: системный выбор месяца открывается по клику на всю кнопку
 document.addEventListener('click', function (e) {
     if (e.target.matches('.month-btn input') && e.target.showPicker) {
         try { e.target.showPicker(); } catch (err) { }
     }
 });
+
