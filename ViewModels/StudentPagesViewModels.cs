@@ -117,3 +117,21 @@ public class ChangePasswordInput
     [Compare(nameof(NewPassword), ErrorMessage = "Пароли не совпадают")]
     public string ConfirmPassword { get; set; } = "";
 }
+
+// ---------- Профиль администратора и преподавателя ----------
+public class StaffProfileViewModel
+{
+    public string FullName { get; set; } = "";
+    public string Role { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Phone { get; set; } = "";
+}
+
+public class StaffProfileInput
+{
+    [StringLength(30, ErrorMessage = "Слишком длинный номер")]
+    public string? Phone { get; set; }
+    public string? CurrentPassword { get; set; }
+    public string? NewPassword { get; set; }
+    public string? ConfirmPassword { get; set; }
+}
