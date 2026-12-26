@@ -729,6 +729,9 @@ a:hover { text-decoration: underline; }
 .row-actions { text-align: right; white-space: nowrap; }
 .row-actions form { display: inline; }
 
+/* Пользователи: ширина колонок по содержимому, чтобы три кнопки не вылезали из строки */
+.table.table-users { table-layout: auto; min-width: 960px; }
+
 .plain-select {
     flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
     font: inherit; color: var(--text-primary);
