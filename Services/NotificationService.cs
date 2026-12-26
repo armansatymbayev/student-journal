@@ -26,6 +26,64 @@ public class NotificationService
         _logger = logger;
     }
 
+    private static DateOnly? _remindedOn;
+    private static readonly SemaphoreSlim RemindLock = new(1, 1);
+
+    /// <summary>Письма с парами на сегодня. Второй запуск в тот же день ничего не отправляет.</summary>
+    public async Task<int> SendLessonRemindersAsync(DateOnly today)
+    {
+        await RemindLock.WaitAsync();
+        try
+        {
+            if (_remindedOn == today) return 0;
+
+            using var scope = _scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var email = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+
+            var lessons = await db.Lessons.AsNoTracking().Where(l => l.Date == today)
+                .Select(l => new
+                {
+                    l.PairNumber, l.Room, l.TeachingAssignment.GroupId,
+                    Subject = l.TeachingAssignment.Subject.Name
+                }).ToListAsync();
+            var groupIds = lessons.Select(l => l.GroupId).Distinct().ToList();
+            var students = await db.Students.AsNoTracking()
+                .Where(s => groupIds.Contains(s.GroupId) && s.User.NotifyLessons && s.User.IsActive)
+                .Select(s => new { s.GroupId, s.User.Email, s.User.FirstName }).ToListAsync();
+
+            var sent = 0;
+            foreach (var s in students)
+            {
+                if (s.Email is null || DemoEmail.IsMatch(s.Email)) continue;
+
+                var pairs = lessons.Where(l => l.GroupId == s.GroupId).OrderBy(l => l.PairNumber)
+                    .Select(l => $"{l.PairNumber} пара{Time(l.PairNumber)}: {l.Subject}" + (string.IsNullOrEmpty(l.Room) ? "" : $", ауд. {l.Room}"));
+                try
+                {
+                    await email.SendAsync(s.Email, "Пары на сегодня",
+                        EmailTemplates.Notice("Пары на сегодня", s.FirstName,
+                            $"Расписание на {today:dd.MM.yyyy}. {string.Join("; ", pairs)}."));
+                    sent++;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Не удалось отправить напоминание о парах");
+                }
+            }
+
+            _remindedOn = today;
+            return sent;
+        }
+        finally
+        {
+            RemindLock.Release();
+        }
+    }
+
+    private static string Time(int pair) =>
+        StudentDashboardService.Bells.TryGetValue(pair, out var b) ? $" ({b.Start:HH\\:mm})" : "";
+
     public void JournalSaved(int lessonId, IReadOnlyCollection<JournalChange> changes)
     {
         if (changes.Count > 0) _ = Task.Run(() => SendAsync(lessonId, changes));

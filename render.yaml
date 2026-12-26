@@ -17,3 +17,5 @@ services:
         sync: false # ключ Brevo API, задаётся в панели Render
       - key: Email__From
         sync: false # подтверждённый в Brevo адрес отправителя
+      - key: Reminders__Key
+        sync: false # тот же ключ, что в секрете REMINDERS_KEY на GitHub

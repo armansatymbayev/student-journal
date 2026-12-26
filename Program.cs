@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -99,6 +101,19 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Напоминания о парах: раз в день вызывает GitHub Actions (.github/workflows/reminders.yml)
+app.MapPost("/tasks/lesson-reminders", async (HttpRequest request, IConfiguration config, NotificationService notifications) =>
+{
+    var key = config["Reminders:Key"];
+    var given = request.Headers["X-Reminder-Key"].ToString();
+    if (string.IsNullOrWhiteSpace(key) || !CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(given)))
+        return Results.NotFound();
+
+    var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5)); // колледж работает по UTC+5
+    return Results.Ok(new { sent = await notifications.SendLessonRemindersAsync(today) });
+});
 
 app.MapControllerRoute(
     name: "default",
