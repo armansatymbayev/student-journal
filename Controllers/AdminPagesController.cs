@@ -342,9 +342,19 @@ public class AdminPagesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Thresholds(ThresholdsInput input)
     {
+        // Поле type="number" всегда отправляет число с точкой, а формы разбираются в русском формате (с запятой)
+        input.MaxAbsencePercent = FormNumber(nameof(input.MaxAbsencePercent), input.MaxAbsencePercent);
+        input.MinAverageGrade = FormNumber(nameof(input.MinAverageGrade), input.MinAverageGrade);
+        ModelState.Clear();
+        TryValidateModel(input);
+
         if (!ModelState.IsValid) return View(input);
         await _service.SaveThresholdsAsync(input);
         TempData["Saved"] = "Пороги сохранены";
         return RedirectToAction(nameof(Thresholds));
     }
+
+    private decimal FormNumber(string name, decimal fallback) =>
+        decimal.TryParse(Request.Form[name].ToString().Replace(',', '.'), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
 }
